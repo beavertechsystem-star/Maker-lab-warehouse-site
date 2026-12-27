@@ -2310,7 +2310,7 @@ var qrcode = function() {
 }(function () {
     return qrcode;
 }));
-</script><script>window.MAKER_CONFIG={"endpoint": "https://script.google.com/a/macros/mail.jkes.tc.edu.tw/s/AKfycbw8rJDhPo7vMa9p8QQW-yrJuw61532F5J90lnaWG9mJf51iw1KuvdG0LgBYZQjFrFAnBw/exec", "baseUrl": "https://beavertechsystem-star.github.io/Maker-lab-warehouse/"};</script><script>'use strict';
+</script><script>window.MAKER_CONFIG={"endpoint": "https://script.google.com/macros/s/AKfycbw8rJDhPo7vMa9p8QQW-yrJuw61532F5J90lnaWG9mJf51iw1KuvdG0LgBYZQjFrFAnBw/exec", "baseUrl": "https://beavertechsystem-star.github.io/Maker-lab-warehouse-site/"};</script><script>'use strict';
 // Optional GAS transport. Never store account passwords or management keys.
 const gasEndpoint=window.MAKER_CONFIG?.endpoint||'';
 let gasPurchases=[], gasRoleList=[], gasRecipes=[], gasRecipeId='';
@@ -2668,5 +2668,6 @@ if(gasEndpoint){
       }
     }catch(err){const n=document.getElementById('adminNotice');if(n)n.textContent=err.message;else window.alert('操作失敗：'+err.message);}
   });
+  render();
 })();
 </script></body></html>
