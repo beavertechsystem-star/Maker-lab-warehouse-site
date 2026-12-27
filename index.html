@@ -2656,6 +2656,14 @@ if(gasEndpoint){
 .mgr-tabs button{flex:1;border:0;background:transparent;border-radius:9px;min-height:42px;font:inherit;color:#315561;cursor:pointer}
 .mgr-tabs button[aria-pressed=true]{background:white;color:#11645f;font-weight:700;box-shadow:0 1px 5px #15364e20}
 #managerLoginForm[hidden],#teacherLoginSection[hidden]{display:none}
+
+.mgr-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;margin:12px 0}
+.mgr-stat{display:grid;gap:4px;justify-items:start;border:1px solid #c0d4d6;background:white;border-radius:13px;padding:12px;color:#15364e;cursor:pointer;min-height:65px}
+.mgr-stat strong{font-size:23px}.mgr-stat[aria-pressed=true]{outline:2px solid #117c78;background:#e0f1ef}
+.mgr-stat-low strong,.mgr-tag-low{color:#875200}.mgr-stat-out strong,.mgr-tag-out{color:#a82b32}
+.mgr-tags,.mgr-quantities{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.mgr-quantities{display:grid}
+.mgr-tag{padding:4px 9px;border-radius:20px;font-size:12px;background:#e7f1ef;color:#126a61}
+.mgr-tag-low{background:#fff0cf}.mgr-tag-out{background:#ffe1e2}.mgr-tag-transit{background:#e1ebff;color:#305b99}
 </style>
 <script>
 (function(){
@@ -2677,7 +2685,7 @@ if(gasEndpoint){
       '<div class="grid">'+cats.map(c=>btn('<div class="content"><h3>'+esc(c[1])+'</h3><small>'+items.filter(m=>m.cat===c[0]).length+' 品項</small></div>','category','tile','data-cat="'+esc(c[0])+'"')).join('')+'</div>'+
       '<div class="card stack"><h2>我的近期領用</h2>'+recordList(records.filter(r=>r.actor===user.name).slice(0,2))+'</div>';
   };
-  let managerView='inventory', photoTarget='', newPhoto='', selectedPhoto='', selectedId='';
+  let managerView='inventory', photoTarget='', newPhoto='', selectedPhoto='', selectedId='', statusFilter='all', managerQuery='';
   const managerRoles=['管理端','教務主任','設備組長','註冊組長'];
   const isManager=()=>user&&managerRoles.includes(user.role);
   login=function(){
@@ -2692,22 +2700,57 @@ if(gasEndpoint){
     return '<main class="mgr-shell"><header class="mgr-header"><div><small>JK MAKER LAB</small><h1>庫存整理</h1></div>'+action('登出','logout')+'</header>'+body+
       '<input hidden type="file" id="mgrCamera" accept="image/*" capture="environment"><input hidden type="file" id="mgrGallery" accept="image/*"></main>';
   }
+  function stockStatus(m){
+    const opened=m.cat==='PLA'&&(m.o||0)>0&&(m.g||0)>0;
+    if((m.q||0)===0&&!opened)return 'out';
+    return (m.q||0)<=(m.min||0)?'low':'normal';
+  }
+  const statusNames={all:'全部',normal:'正常',low:'低庫存',out:'缺貨',opened:'已拆封',transit:'在途',noPhoto:'未附照片'};
+  function statusTags(m){
+    const tags=[stockStatus(m)];
+    if(m.cat==='PLA'&&(m.o||0)>0)tags.push('opened');
+    if((m.p||0)>0)tags.push('transit');
+    if(!m.hasPhoto&&!m.photo)tags.push('noPhoto');
+    return tags;
+  }
+  function summary(){
+    const tags=items.map(statusTags);
+    return '<div class="mgr-summary">'+Object.entries(statusNames).map(([k,n])=>{
+      const count=k==='all'?items.length:tags.filter(t=>t.includes(k)).length;
+      return '<button type="button" class="mgr-stat mgr-stat-'+k+'" data-stock-filter="'+k+'" aria-pressed="'+(statusFilter===k)+'"><small>'+n+'</small><strong>'+count+'</strong></button>';
+    }).join('')+'</div>';
+  }
   function cards(list){
     if(!list.length)return '<section class="mgr-empty"><h2>目前沒有耗材品項</h2><p>拍照或從相簿選照片，建立第一筆庫存。</p>'+action('新增第一筆耗材','new','',true)+'</section>';
-    return '<div class="mgr-grid">'+list.map(m=>'<article class="mgr-card" data-manager-card="'+esc((m.n+' '+m.s+' '+m.loc+' '+catName(m.cat)).toLowerCase())+'">'+
+    return '<div class="mgr-grid">'+list.map(m=>'<article class="mgr-card" data-manager-card="'+esc((m.n+' '+m.s+' '+m.loc+' '+catName(m.cat)).toLowerCase())+'" data-stock-tags="'+statusTags(m).join(' ')+'">'+
       (m.photo?'<img class="mgr-thumb" src="'+esc(m.photo)+'" alt="耗材照片">':'<div class="mgr-thumb mgr-placeholder">尚無照片</div>')+
-      '<div class="mgr-info"><small>'+esc(catName(m.cat))+'</small><h2>'+esc(m.n)+'</h2><p>'+esc(m.s)+' · '+esc(m.loc)+'</p><strong>庫存 '+esc(m.q)+' '+esc(m.unit)+'</strong><div class="mgr-actions">'+
-      action('更新照片','photo',m.id)+(user.role!=='管理端'?action('盤點','count',m.id):'')+'</div></div></article>').join('')+'</div>';
+      '<div class="mgr-info"><small>'+esc(catName(m.cat))+'</small><h2>'+esc(m.n)+'</h2><p>'+esc(m.s)+' · '+esc(m.loc)+'</p>'+
+      '<div class="mgr-tags">'+statusTags(m).filter(t=>t!=='noPhoto').map(t=>'<span class="mgr-tag mgr-tag-'+t+'">'+statusNames[t]+'</span>').join('')+'</div>'+
+      '<div class="mgr-quantities"><strong>'+(m.cat==='PLA'?'未拆封':'現有庫存')+' '+esc(m.q)+' '+esc(m.unit)+'</strong>'+
+      (m.cat==='PLA'?'<small>已拆封 '+esc(m.o||0)+' 卷 · 剩餘 '+esc(m.g||0)+' g</small>':'')+
+      '<small>安全庫存 '+esc(m.min||0)+' '+esc(m.unit)+'</small><small>在途 '+esc(m.p||0)+' '+esc(m.unit)+'</small></div>'+
+      '<div class="mgr-actions">'+action('更新照片','photo',m.id)+action('盤點','count',m.id)+'</div></div></article>').join('')+'</div>'+
+      '<p id="mgrNoMatches" hidden>沒有符合篩選條件的品項。</p>';
+  }
+  function applyManagerFilters(){
+    const cards=[...document.querySelectorAll('[data-manager-card]')];let shown=0;
+    cards.forEach(c=>{
+      const match=(statusFilter==='all'||c.dataset.stockTags.split(' ').includes(statusFilter))&&c.dataset.managerCard.includes(managerQuery.toLowerCase());
+      c.hidden=!match;if(match)shown++;
+    });
+    const count=document.getElementById('mgrResultCount');if(count)count.textContent='顯示 '+shown+' / '+items.length+' 個品項';
+    const empty=document.getElementById('mgrNoMatches');if(empty)empty.hidden=shown>0||!items.length;
+    document.querySelectorAll('[data-stock-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.stockFilter===statusFilter)));
   }
   function renderManager(){
     let body='';
     if(managerView==='inventory'){
       body='<section class="mgr-actions mgr-top">'+action('＋ 新增耗材','new','',true)+action('拍照新增','newCamera')+action('相簿新增','newGallery')+'</section>'+
-        '<section><div class="mgr-heading"><h2>目前庫存</h2><span>'+items.length+' 個品項</span></div>'+
-        '<input class="mgr-search" id="mgrSearch" placeholder="搜尋名稱、規格或位置">'+cards(items)+'</section>'+
+        '<section><div class="mgr-heading"><h2>庫存狀態總覽</h2><span id="mgrResultCount">'+items.length+' 個品項</span></div>'+summary()+
+        '<input class="mgr-search" id="mgrSearch" value="'+esc(managerQuery)+'" placeholder="搜尋名稱、規格或位置">'+cards(items)+'</section>'+
         '<details class="mgr-more"><summary>其他管理功能</summary><div class="mgr-actions">'+action('QR 標籤列印','labels')+action('異動紀錄','records')+
         (user.role==='教務主任'?action('職務設定','roles'):'')+'</div></details>'+
-        (user.role==='管理端'?'<p class="mgr-note">庫存數量盤點請使用教務主任、設備組長或註冊組長帳號登入。</p>':'');
+        '';
     }else if(managerView==='new'){
       body=action('← 返回庫存','home')+'<h2>新增耗材</h2><form id="managerForm" class="mgr-form">'+
         '<div class="mgr-actions">'+action('拍照','newCamera')+action('選擇相簿','newGallery')+'</div><img id="mgrPreview" class="mgr-preview" '+(newPhoto?'src="'+esc(newPhoto)+'"':'hidden')+' alt="照片預覽">'+
@@ -2729,6 +2772,7 @@ if(gasEndpoint){
         '<div class="mgr-form">'+(gasRoleList||[]).map(u=>'<div class="record"><strong>'+esc(u.name)+'</strong><select id="mgrRole-'+esc(u.id)+'">'+opts([['teacher','教師'],['equipment','設備組長'],['registrar','註冊組長']],u.role)+'</select>'+action('儲存','saveRole',u.id)+'</div>').join('')+'</div>';
     }
     document.getElementById('app').innerHTML=frame(body);
+    if(managerView==='inventory')applyManagerFilters();
     if(managerView==='new'){const cat=document.getElementById('mgrCat');const toggle=()=>{document.getElementById('mgrPla').hidden=cat.value!=='PLA';};cat.onchange=toggle;toggle();}
   }
   render=function(){if(isManager()){renderManager();return;}oldRender();};
@@ -2754,6 +2798,8 @@ if(gasEndpoint){
     }catch(e){window.alert('無法讀取照片，請選擇 JPG 或 PNG。');}
   });
   document.addEventListener('click',async e=>{
+    const stat=e.target.closest('[data-stock-filter]');
+    if(stat){statusFilter=stat.dataset.stockFilter;applyManagerFilters();return;}
     const entry=null,b=e.target.closest('[data-manager-action]');
     if(!entry&&!b)return;
     try{
@@ -2807,8 +2853,7 @@ if(gasEndpoint){
   },true);
   document.addEventListener('input',e=>{
     if(e.target.id!=='mgrSearch')return;
-    const q=e.target.value.trim().toLowerCase();
-    document.querySelectorAll('[data-manager-card]').forEach(c=>{c.hidden=!c.dataset.managerCard.includes(q);});
+    managerQuery=e.target.value.trim().toLowerCase();applyManagerFilters();
   });
   render();
 })();
