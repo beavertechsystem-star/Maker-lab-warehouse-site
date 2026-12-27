@@ -2954,7 +2954,7 @@ if(gasEndpoint){
         '<label>每卷淨重（g）<input name="weight" type="number" min="1" value="1000"></label></div>'+
         '<label>照片色塊<input name="color" type="color" value="'+(newColor||'#cccccc')+'"></label><small>可點照片中的線材取色，也可手動調整。</small>'+
         '<label>耗材名稱<input name="name" required placeholder="例如 白色 PLA"></label>'+
-        '<label>規格<input name="spec" placeholder="例如 A4、3 mm"></label><div class="mgr-pair"><label>數量<input name="qty" type="number" min="0" value="0" required></label><label>單位<input name="unit" value="件" required></label></div>'+
+        '<label>備註（選填）<input name="spec" placeholder="例如 PLA Basic、1.75 mm"></label><div class="mgr-pair"><label>數量<input name="qty" type="number" min="0" value="0" required></label><label>單位<input name="unit" value="件" required></label></div>'+
         '<label>存放位置'+locationSelect('loc')+'</label><label>安全庫存<input name="min" type="number" min="0" value="1" required></label>'+
         '<button class="mgr-btn mgr-primary" type="submit">儲存耗材</button></form>';
     }else if(managerView==='photo'){
@@ -3073,7 +3073,7 @@ if(gasEndpoint){
         const name=get('name');
         const brand=get('brand')==='__custom'?get('customBrand'):get('brand');
         if(get('cat')==='PLA'&&!brand){window.alert('請選擇或輸入線材品牌。');return;}
-        await gasWrite({kind:'material',name,cat:get('cat'),spec:get('spec')||name,unit:get('unit'),q:Number(get('qty')),min:Number(get('min')),location:get('loc'),brand,weight:Number(get('weight')),color:get('color'),photo:newPhoto},'create');
+        await gasWrite({kind:'material',name,cat:get('cat'),spec:get('spec'),unit:get('unit'),q:Number(get('qty')),min:Number(get('min')),location:get('loc'),brand,weight:Number(get('weight')),color:get('color'),photo:newPhoto},'create');
         newPhoto='';newColor='';
       }else{
         const m=byId(selectedId);
@@ -3104,7 +3104,7 @@ if(gasEndpoint){
       '<strong>'+swatch(r.color)+'照片 '+(i+1)+'</strong><small>'+esc(r.status)+'</small><small>點照片中的線材可修正色塊</small>'+
       field('色塊','color','color')+
       '<label>分類<select data-batch-field="cat" data-row="'+i+'"'+disabled+'>'+opts(cats.map(c=>[c[0],c[1]]),r.cat)+'</select></label>'+
-      field('線材品牌／品牌','brand')+field('耗材名稱','name')+field('規格','spec')+
+      field('線材品牌／品牌','brand')+field('耗材名稱','name')+field('備註（選填）','spec')+
       field('每卷淨重（g）','weight','number','min="1"')+field('數量','qty','number','min="1"')+
       field('單位','unit')+'<label>存放位置<select data-batch-field="loc" data-row="'+i+'"'+disabled+'>'+locationOptions(r.loc)+'</select></label>'+
       (r.saved?'':action('移除此筆','batchRemove',String(i)))+'</article>';
@@ -3125,7 +3125,7 @@ if(gasEndpoint){
     const color=h.color||'';
     const diameter=String(text).match(/\b(1[.,]75|2[.,]85)\s*mm\b/i)?.[1]?.replace(',','.');
     const code=String(text).match(/\bFG-[A-Z0-9]+\b/i)?.[0]?.toUpperCase();
-    return {cat,brand,name:cat==='PLA'?'PLA':'',spec:[type,diameter?diameter+' mm':'',code||''].filter(Boolean).join(' · '),
+    return {cat,brand,name:cat==='PLA'?'PLA':'',spec:'',
       weight:h.weight||1000,qty:1,unit:cat==='PLA'?'卷':'件',loc:''};
   }
   async function batchReadLabel(worker,original){
@@ -3140,7 +3140,7 @@ if(gasEndpoint){
     };
     await worker.setParameters({tessedit_pageseg_mode:'6'});
     let text=await read([0,0,1,1]);
-    if(!batchHint(text).brand||!batchHint(text).spec.includes('mm')){
+    if(!batchHint(text).brand||!/\b[12][.,](?:75|85)\s*mm\b/i.test(text)){
       text+=' '+await read([.25,.08,.65,.75])+' '+await read([.40,.20,.35,.40]);
     }
     if(!batchHint(text).brand){
@@ -3183,7 +3183,7 @@ if(gasEndpoint){
     const pending=batchRows.filter(r=>!r.saved);
     if(!pending.length)return;
     for(const r of pending){
-      if(!r.name.trim()||!r.spec.trim()||!r.unit.trim()||!r.loc.trim()||!Number.isSafeInteger(Number(r.qty))||Number(r.qty)<1||
+      if(!r.name.trim()||!r.unit.trim()||!r.loc.trim()||!Number.isSafeInteger(Number(r.qty))||Number(r.qty)<1||
         (r.cat==='PLA'&&(!r.brand.trim()||!Number.isSafeInteger(Number(r.weight))||Number(r.weight)<1))){
         batchMessage='請填妥每筆名稱、品牌（PLA）、規格、數量及存放位置。';batchRender();return;
       }
@@ -3248,4 +3248,4 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 19</span></footer></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 20</span></footer></body></html>
