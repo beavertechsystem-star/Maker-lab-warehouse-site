@@ -2494,7 +2494,7 @@ const title=(t,sub='')=>'<div class="row between"><div class="stack" style="gap:
 const notices=()=>err?'<div class="error" role="alert">'+esc(err)+'</div>':msg?'<div class="success" role="status">'+esc(msg)+'</div>':'';
 function media(m){const image=m.photo?'<img alt="'+esc(m.n)+'" src="'+esc(m.photo)+'">':m.cat==='PLA'?'<div class="spool"></div>':'<span>'+esc(cats.find(c=>c[0]===m.cat)?.[3]||'▧')+'</span>'; return '<div class="media '+(m.c?'swatch':'')+'" '+(m.c?'style="--swatch:'+esc(m.c)+'"':'')+'>'+image+(!m.photo?'<span class="placeholder">'+(m.cat==='PLA'?'示意色票':'待實拍')+'</span>':'')+'</div>'}
 function tile(m){return '<button class="tile" data-action="detail" data-id="'+esc(m.id)+'">'+media(m)+'<div class="content"><div><small>'+esc(m.b?m.b+' · '+m.s:catName(m.cat))+'</small><h3>'+esc(m.n)+'</h3><small>'+esc(m.b?m.en+' · '+m.code:m.s)+'</small></div><div class="row between"><span class="metric '+(m.q<=m.min?'warning':'')+'">'+m.q+'<small> '+m.unit+'</small></span>'+(m.q<=m.min?'<span class="pill">低庫存</span>':'')+'</div><div class="meta"><small>'+esc(m.cat==='PLA'?'未拆封｜已拆 '+m.o+' 卷・'+m.g+' g':m.loc)+'</small>'+'<small>'+esc(m.cat==='PLA'?m.loc:'')+'</small></div></div></button>'}
-function login(){return '<div class="login"><section class="login-card"><div class="login-top"><div class="mark">◇</div><h1>JK MAKER LAB</h1><p>創想工坊智慧管理中心</p><small>CREATE · MAKE · INSPIRE</small></div><form id="loginForm" class="login-form"><h2>教師登入</h2><label>學務系統帳號<input id="account" name="account" required autocomplete="username" placeholder="請輸入帳號"></label><button class="primary" type="submit">進入平台</button>'+notices()+'<div class="demo">離線 Sample：teacher（教師）、maker（組員）、admin（主任）。不需密碼，非正式身分驗證。</div><small>建功國小・創想工坊</small></form></section></div>'}
+function login(){return '<div class="login"><section class="login-card"><div class="login-top"><div class="mark">◇</div><h1>JK MAKER LAB</h1><p>創想工坊智慧管理中心</p><small>CREATE · MAKE · INSPIRE</small></div><form id="loginForm" class="login-form"><h2>教師登入</h2><label>學務系統帳號<input id="account" name="account" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="請輸入帳號"></label><button class="primary" type="submit">進入平台</button>'+notices()+'<div class="demo">離線 Sample：teacher（教師）、maker（組員）、admin（主任）。不需密碼，非正式身分驗證。</div><small>建功國小・創想工坊</small></form></section></div>'}
 const navItems=[['home','⌂','首頁'],['inventory','▦','材料'],['scan','⌗','掃碼'],['records','◷','紀錄'],['equipment','⚙','設備'],['purchase','▤','採購'],['admin','＋','管理']];
 function shell(content){return '<div class="shell"><header class="header"><div class="brand"><div class="mark">◇</div><div><strong>JK MAKER LAB</strong><small>創想工坊智慧管理中心</small></div></div><div class="row"><small>'+esc(user.name)+'</small>'+btn('登出','logout')+'</div></header><main class="main">'+notices()+content+'</main><nav class="nav" aria-label="主導覽">'+navItems.filter(([p])=>p!=='admin'||canManage()).map(([p,i,n],idx)=>btn('<span>'+i+'</span>'+n,'nav',(page===p?'selected ':'')+(p==='scan'?'scan-nav ':'')+(idx>=5?'desktop-only':''),'data-page="'+p+'"')).join('')+'</nav></div>'}
 function home(){return title(user.name+'，您好！','材料自助領用與庫存管理')+btn('<div class="scan">⌗</div><div class="grow"><h2>掃碼快速領用</h2><small>掃描材料箱上的 QR Code</small></div><span class="arrow">›</span>','nav','hero','data-page="scan"')+'<div class="actions">'+[['領用','−'],['退回','↶'],[canManage()?'盤點':'採購','✓']].map(([m,i])=>btn('<span>'+i+'</span>'+m,m==='採購'?'nav':'quick','action',m==='採購'?'data-page="purchase"':'data-mode="'+m+'"')).join('')+'</div><label class="grow">快速搜尋<input id="homeSearch" placeholder="搜尋金色、A4、3 mm、提袋…"></label><div class="row between"><h2>材料收藏庫</h2>'+btn('查看全部','nav','','data-page="inventory"')+'</div><div class="grid">'+cats.map(c=>btn('<div class="media"><span>'+esc(c[3])+'</span><span class="placeholder">材料分類</span></div><div class="content"><h3>'+esc(c[1])+'</h3><small>'+esc(c[2])+'</small><small>'+items.filter(m=>m.cat===c[0]).length+' 品項</small></div>','category','tile','data-cat="'+esc(c[0])+'"')).join('')+'</div><div class="card stack"><div class="row between"><h2>我的近期領用</h2>'+btn('查看紀錄','nav','','data-page="records"')+'</div>'+recordList(records.filter(r=>r.actor===user.name).slice(0,2))+'</div><div class="row wrap">'+btn('採購追蹤','nav','','data-page="purchase"')+(canManage()?btn('管理後台','nav','primary','data-page="admin"'):'')+'</div>'}
@@ -2655,7 +2655,7 @@ if(gasEndpoint){
 .mgr-tabs{display:flex;gap:6px;margin:16px 24px 0;background:#e4efed;padding:5px;border-radius:13px}
 .mgr-tabs button{flex:1;border:0;background:transparent;border-radius:9px;min-height:42px;font:inherit;color:#315561;cursor:pointer}
 .mgr-tabs button[aria-pressed=true]{background:white;color:#11645f;font-weight:700;box-shadow:0 1px 5px #15364e20}
-#managerLoginForm[hidden],#teacherLoginSection[hidden]{display:none}
+#managerLoginForm[hidden],#teacherLoginSection[hidden],.mgr-shell [hidden]{display:none!important}
 
 .mgr-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px;margin:12px 0}
 .mgr-stat{display:grid;gap:4px;justify-items:start;border:1px solid #c0d4d6;background:white;border-radius:13px;padding:12px;color:#15364e;cursor:pointer;min-height:65px}
@@ -2670,6 +2670,7 @@ if(gasEndpoint){
   const oldLogin=login,oldRender=render;
   const originalGasCall=gasCall;
   gasCall=async function(action,extra={}){
+    if(action==='login'&&extra.account)extra={...extra,account:String(extra.account).trim().toLowerCase()};
     if(!['login','adminLogin'].includes(action))return originalGasCall(action,extra);
     const wait=document.createElement('div');wait.className='mgr-wait';wait.setAttribute('role','status');
     wait.innerHTML='<div><span class="mgr-spinner"></span><strong>請等待，登入中…</strong><small>正在連線至庫存系統</small></div>';
@@ -2691,8 +2692,72 @@ if(gasEndpoint){
   login=function(){
     return oldLogin().replace(/<div class="demo">離線 Sample：[\s\S]*?<\/div>/,'')
       .replace('<form id="loginForm"', '<div class="mgr-tabs"><button type="button" data-login-mode="teacher" aria-pressed="true">教師領用</button><button type="button" data-login-mode="manager" aria-pressed="false">管理庫存</button></div><div id="teacherLoginSection"><form id="loginForm"')
-      .replace('</form>','</form></div><form id="managerLoginForm" hidden class="mgr-form" style="margin:0 24px 24px"><label>管理人學務帳號<input name="account" autocomplete="username" required placeholder="教務主任／設備組長／註冊組長帳號"></label><label>管理密碼<input type="password" name="key" autocomplete="current-password" required placeholder="輸入管理密碼"></label><button type="submit" class="mgr-btn mgr-primary">進入庫存整理</button><small id="mgrLoginError" role="alert"></small></form>');
+      .replace('</form>','</form></div><form id="managerLoginForm" hidden class="mgr-form" style="margin:0 24px 24px"><label>管理人員學務帳號<input name="account" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>管理密碼<input type="password" name="key" autocomplete="current-password" required placeholder="輸入管理密碼"></label><button type="submit" class="mgr-btn mgr-primary">進入庫存整理</button><small id="mgrLoginError" role="alert"></small></form>');
   };
+  function brandOptions(){
+    return [...new Set(['Bambu Lab','eSUN（易生）','拓竹',...(typeof brands!=='undefined'&&brands||[])])].filter(b=>b&&b!=='示範品牌');
+  }
+  function updatePlaName(form){
+    if(form.elements.cat.value!=='PLA'||form.elements.name.dataset.manual==='1')return;
+    const color=form.elements.filamentColor.value.trim();
+    form.elements.name.value=color?color.replace(/\s*PLA$/i,'')+' PLA':'PLA';
+  }
+  function classifyLabel(text){
+    const t=String(text||'').toLowerCase();
+    const brand=/bambu\s*lab|bambulab/.test(t)?'Bambu Lab':/esun|e-sun|易生/.test(t)?'eSUN（易生）':/拓竹/.test(t)?'拓竹':'';
+    const cat=/\bpla(?:[+\s-]|$)|聚乳酸|線材|线材/i.test(t)||brand?'PLA':/plywood|basswood|椴木|木板/.test(t)?'WOOD':/heat transfer|sublimation|熱轉印/.test(t)?'HEAT':/tote bag|canvas bag|提袋/.test(t)?'BAG':/badge|button pin|胸章/.test(t)?'BADGE':'';
+    const colors=[['白色',/\bwhite\b|白色/],['黑色',/\bblack\b|黑色/],['灰色',/\bgr[ae]y\b|灰色/],['紅色',/\bred\b|紅色/],['藍色',/\bblue\b|藍色/],['黃色',/\byellow\b|黃色/],['綠色',/\bgreen\b|綠色/],['橘色',/\borange\b|橘色/],['紫色',/\bpurple\b|紫色/],['粉紅色',/\bpink\b|粉紅色/]];
+    return {cat,brand,color:colors.find(x=>x[1].test(t))?.[0]||'',weight:/\b(?:1\s*kg|1000\s*g)\b/.test(t)?1000:0};
+  }
+  let ocrLibrary=null,recognitionSeq=0;
+  function loadOcr(){
+    if(window.Tesseract)return Promise.resolve(window.Tesseract);
+    if(!ocrLibrary)ocrLibrary=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      script.onload=()=>resolve(window.Tesseract);script.onerror=()=>{ocrLibrary=null;reject(Error('OCR_LOAD'));};document.head.appendChild(script);
+    });
+    return ocrLibrary;
+  }
+  async function recognizePhoto(photo){
+    const seq=++recognitionSeq,form=document.getElementById('managerForm'),status=document.getElementById('mgrRecognition');
+    if(!form||!status)return;
+    const snapshot=Object.fromEntries([...form.elements].filter(x=>x.name).map(x=>[x.name,x.value]));
+    status.textContent='正在辨識照片標籤，首次使用可能需要較久…';
+    let worker;
+    try{
+      const lib=await loadOcr();
+      worker=await lib.createWorker('eng',1,{
+        workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+        corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+        langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int',
+        logger:m=>{if(seq===recognitionSeq&&m.status==='recognizing text')status.textContent='正在辨識標籤… '+Math.round(m.progress*100)+'%';}
+      });
+      const result=await worker.recognize(photo);
+      if(seq!==recognitionSeq||!form.isConnected)return;
+      let hint=classifyLabel(result.data.text);
+      if(!hint.cat&&seq===recognitionSeq){
+        await worker.terminate();worker=null;
+        worker=await lib.createWorker('chi_tra',1,{
+          workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+          corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+          langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_tra@1.0.0/4.0.0_best_int'
+        });
+        hint=classifyLabel(result.data.text+' '+(await worker.recognize(photo)).data.text);
+      }
+      if(seq!==recognitionSeq||!form.isConnected)return;
+      const el=form.elements;
+      const unchanged=k=>el[k]&&el[k].value===snapshot[k];
+      if(hint.cat&&unchanged('cat')){el.cat.value=hint.cat;el.cat.dispatchEvent(new Event('change'));}
+      if(el.cat.value==='PLA'){
+        if(hint.brand&&unchanged('brand')){el.brand.value=hint.brand;el.brand.dispatchEvent(new Event('change'));}
+        if(hint.color&&unchanged('filamentColor'))el.filamentColor.value=hint.color;
+        if(hint.weight&&unchanged('weight'))el.weight.value=hint.weight;
+        updatePlaName(form);
+      }
+      status.textContent=hint.cat||hint.brand?'已帶入可辨識的標籤資訊，請核對品牌、顏色及分類。':'未辨識出明確品項，請手動選擇或重新拍攝清楚的標籤。';
+    }catch(err){if(seq===recognitionSeq&&form.isConnected)status.textContent='無法完成自動辨識，請手動填寫；可稍後重新選照片。';}
+    finally{if(worker)await worker.terminate();}
+  }
   function action(label,act,id='',primary=false){
     return '<button type="button" class="mgr-btn '+(primary?'mgr-primary':'')+'" data-manager-action="'+act+'" data-id="'+esc(id)+'">'+label+'</button>';
   }
@@ -2754,10 +2819,15 @@ if(gasEndpoint){
     }else if(managerView==='new'){
       body=action('← 返回庫存','home')+'<h2>新增耗材</h2><form id="managerForm" class="mgr-form">'+
         '<div class="mgr-actions">'+action('拍照','newCamera')+action('選擇相簿','newGallery')+'</div><img id="mgrPreview" class="mgr-preview" '+(newPhoto?'src="'+esc(newPhoto)+'"':'hidden')+' alt="照片預覽">'+
-        '<label>耗材名稱<input name="name" required placeholder="例如 白色 PLA"></label><label>分類<select name="cat" id="mgrCat">'+opts(cats.map(c=>[c[0],c[1]]),'OTHER')+'</select></label>'+
+        '<p id="mgrRecognition" role="status" aria-live="polite">選取照片後會自動辨識標籤，請確認建議內容。</p>'+
+        '<label>分類<select name="cat" id="mgrCat">'+opts(cats.map(c=>[c[0],c[1]]),'OTHER')+'</select></label>'+
+        '<div id="mgrPla" hidden><label>線材品牌<select name="brand" id="mgrBrand">'+opts([['','請選擇品牌'],...brandOptions().map(b=>[b,b]),['__custom','＋ 自訂品牌']],'')+'</select></label>'+
+        '<label id="mgrCustomBrandLabel" hidden>自訂品牌<input name="customBrand" placeholder="輸入品牌名稱"></label>'+
+        '<label>線材顏色<input name="filamentColor" placeholder="例如 白色"></label>'+
+        '<label>每卷淨重（g）<input name="weight" type="number" min="1" value="1000"></label></div>'+
+        '<label>耗材名稱<input name="name" required placeholder="例如 白色 PLA"></label>'+
         '<label>規格<input name="spec" placeholder="例如 A4、3 mm"></label><div class="mgr-pair"><label>數量<input name="qty" type="number" min="0" value="0" required></label><label>單位<input name="unit" value="件" required></label></div>'+
-        '<label>存放位置<input name="loc" placeholder="例如 A 架"></label><label>安全庫存<input name="min" type="number" min="0" value="1" required></label>'+
-        '<div id="mgrPla" hidden><label>線材品牌<input name="brand"></label><label>每卷淨重（g）<input name="weight" type="number" min="1" value="1000"></label></div>'+
+        '<label>存放位置<input name="loc" placeholder="例如 3 號箱、A 櫃第二層"></label><label>安全庫存<input name="min" type="number" min="0" value="1" required></label>'+
         '<button class="mgr-btn mgr-primary" type="submit">儲存耗材</button></form>';
     }else if(managerView==='photo'){
       body=action('← 返回庫存','home')+'<h2>更新照片</h2><p>'+esc(byId(selectedId)?.n||'')+'</p><div class="mgr-actions">'+action('拍照','photoCamera',selectedId)+action('從相簿選擇','photoGallery',selectedId)+'</div>'+
@@ -2773,7 +2843,15 @@ if(gasEndpoint){
     }
     document.getElementById('app').innerHTML=frame(body);
     if(managerView==='inventory')applyManagerFilters();
-    if(managerView==='new'){const cat=document.getElementById('mgrCat');const toggle=()=>{document.getElementById('mgrPla').hidden=cat.value!=='PLA';};cat.onchange=toggle;toggle();}
+    if(managerView==='new'){
+      const form=document.getElementById('managerForm'),cat=form.elements.cat,brand=form.elements.brand;
+      const toggle=()=>{document.getElementById('mgrPla').hidden=cat.value!=='PLA';document.getElementById('mgrCustomBrandLabel').hidden=brand.value!=='__custom';};
+      cat.onchange=()=>{toggle();if(cat.value==='PLA'){form.elements.unit.value='卷';updatePlaName(form);}};
+      brand.onchange=toggle;
+      form.elements.filamentColor.oninput=()=>updatePlaName(form);
+      form.elements.name.oninput=()=>{form.elements.name.dataset.manual='1';};
+      toggle();
+    }
   }
   render=function(){if(isManager()){renderManager();return;}oldRender();};
   function choose(target,camera){
@@ -2793,7 +2871,7 @@ if(gasEndpoint){
     if(!['mgrCamera','mgrGallery'].includes(e.target.id)||!e.target.files[0])return;
     try{
       const photo=await compressGasPhoto(await readFile(e.target.files[0]));
-      if(photoTarget==='new'){newPhoto=photo;const p=document.getElementById('mgrPreview');if(p){p.src=photo;p.hidden=false;}}
+      if(photoTarget==='new'){newPhoto=photo;const p=document.getElementById('mgrPreview');if(p){p.src=photo;p.hidden=false;}recognizePhoto(photo);}
       else {selectedId=photoTarget;selectedPhoto=photo;managerView='photo';render();}
     }catch(e){window.alert('無法讀取照片，請選擇 JPG 或 PNG。');}
   });
@@ -2828,7 +2906,7 @@ if(gasEndpoint){
   window.addEventListener('submit',async e=>{
     if(e.target.id==='managerLoginForm'){
       e.preventDefault();e.stopImmediatePropagation();
-      const form=e.target,fd=new FormData(form),key=fd.get('key'),account=fd.get('account'),button=form.querySelector('button'),error=document.getElementById('mgrLoginError');
+      const form=e.target,fd=new FormData(form),key=fd.get('key'),account=String(fd.get('account')||'').trim().toLowerCase(),button=form.querySelector('button'),error=document.getElementById('mgrLoginError');
       button.disabled=true;error.textContent='登入中…';
       try{
         const r=await gasCall('adminLogin',{key,account});gasToken=r.token;sessionStorage.setItem('makerSandboxSession',gasToken);
@@ -2842,7 +2920,9 @@ if(gasEndpoint){
     try{
       if(e.target.id==='managerForm'){
         const name=get('name');
-        await gasWrite({kind:'material',name,cat:get('cat'),spec:get('spec')||name,unit:get('unit'),q:Number(get('qty')),min:Number(get('min')),location:get('loc'),brand:get('brand'),weight:Number(get('weight')),photo:newPhoto},'create');
+        const brand=get('brand')==='__custom'?get('customBrand'):get('brand');
+        if(get('cat')==='PLA'&&!brand){window.alert('請選擇或輸入線材品牌。');return;}
+        await gasWrite({kind:'material',name,cat:get('cat'),spec:get('spec')||name,unit:get('unit'),q:Number(get('qty')),min:Number(get('min')),location:get('loc'),brand,weight:Number(get('weight')),photo:newPhoto},'create');
         newPhoto='';
       }else{
         const m=byId(selectedId);
