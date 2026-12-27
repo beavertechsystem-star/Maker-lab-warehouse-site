@@ -20,7 +20,7 @@
 body:has(.shell) .service-footer{padding-bottom:calc(85px + env(safe-area-inset-bottom))}
 @media(min-width:800px){body:has(.shell) .service-footer{padding-bottom:16px}}
 @media print{.service-footer{display:none!important}}
-</style><style>.batch-card{padding:14px;align-content:start}.batch-card .mgr-preview{max-height:190px;object-fit:contain}.batch-card label{min-width:0}.batch-card input,.batch-card select{width:100%;box-sizing:border-box}</style><style>.material-swatch{display:inline-block;width:1em;height:1em;border:1px solid #83929c;border-radius:3px;vertical-align:-.12em;margin-right:8px;box-shadow:0 0 0 1px #ffffff80}img[data-batch-sample],img[data-single-sample]{cursor:crosshair}.batch-card input[type=color]{height:40px;padding:3px}</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
+</style><style>.batch-card{padding:14px;align-content:start}.batch-card .mgr-preview{max-height:190px;object-fit:contain}.batch-card label{min-width:0}.batch-card input,.batch-card select{width:100%;box-sizing:border-box}</style><style>.material-swatch{display:inline-block;width:1em;height:1em;border:1px solid #83929c;border-radius:3px;vertical-align:-.12em;margin-right:8px;box-shadow:0 0 0 1px #ffffff80}img[data-batch-sample],img[data-single-sample]{cursor:crosshair}.batch-card input[type=color]{height:40px;padding:3px}</style><style>.location-choices{display:grid;gap:8px}.location-buttons{display:flex;flex-wrap:wrap;gap:6px}.location-buttons button{border:1px solid #a9bec7;background:white;color:#15364e;border-radius:8px;min-height:40px;min-width:40px;cursor:pointer}.location-buttons button[aria-pressed=true]{background:#137c78;color:white;border-color:#137c78}</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
 //
@@ -2701,20 +2701,87 @@ if(gasEndpoint){
       .replace('<form id="loginForm"', '<div class="mgr-tabs"><button type="button" data-login-mode="teacher" aria-pressed="true">教師領用</button><button type="button" data-login-mode="manager" aria-pressed="false">管理庫存</button></div><div id="teacherLoginSection"><form id="loginForm"')
       .replace('</form>','</form></div><form id="managerLoginForm" hidden class="mgr-form" style="margin:0 24px 24px"><label>管理人員學務帳號<input name="account" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>管理密碼<input type="password" name="key" autocomplete="current-password" required placeholder="輸入管理密碼"></label><button type="submit" class="mgr-btn mgr-primary">進入庫存整理</button><small id="mgrLoginError" role="alert"></small></form>');
   };
+  const defaultLocations=[
+    ...Array.from({length:14},(_,i)=>'創想工坊｜白色箱 '+(i+1)+' 號'),
+    ...Array.from({length:7},(_,i)=>'創想工坊｜窗台櫃 '+String.fromCharCode(65+i))
+  ];
+  let stockLocations=[...defaultLocations];
+  const originalBootstrap=applyBootstrap;
+  applyBootstrap=function(data){
+    originalBootstrap(data);
+    stockLocations=[...new Set([...defaultLocations,...(data.catalog?.locations||[])])];
+  };
+  function locationOptions(current=''){
+    const all=[...new Set([...stockLocations,...(current&&!stockLocations.includes(current)?[current]:[])])];
+    return '<option value="">請選擇位置</option>'+
+      ['白色箱','窗台櫃','其他'].map(group=>{
+        const entries=all.filter(v=>group==='其他'?!v.includes('｜白色箱')&&!v.includes('｜窗台櫃'):v.includes('｜'+group));
+        return entries.length?'<optgroup label="'+group+'">'+opts(entries.map(v=>[v,v]),current)+'</optgroup>':'';
+      }).join('');
+  }
+  function locationSelect(name,current='',id=''){
+    return '<select name="'+name+'" '+(id?'id="'+id+'"':'')+' required>'+locationOptions(current)+'</select>'+
+      '<div class="location-choices" data-location-for="'+name+'">'+
+      ['白色箱','窗台櫃'].map(group=>'<div><small>'+group+'</small><div class="location-buttons">'+
+        stockLocations.filter(v=>v.includes('｜'+group)).map(v=>'<button type="button" data-loc-choice="'+esc(v)+'" aria-pressed="'+(v===current)+'">'+esc(v.split('｜')[1].replace(group+' ',''))+'</button>').join('')+'</div></div>').join('')+'</div>';
+  }
   function brandOptions(){
     return [...new Set(['Bambu Lab','eSUN（易生）','拓竹',...(typeof brands!=='undefined'&&brands||[])])].filter(b=>b&&b!=='示範品牌');
   }
   function updatePlaName(form){
     if(form.elements.cat.value!=='PLA'||form.elements.name.dataset.manual==='1')return;
     const color=form.elements.filamentColor.value.trim();
-    form.elements.name.value=color?color.replace(/\s*PLA$/i,'')+' PLA':'PLA';
+    form.elements.name.value='PLA';
   }
   function classifyLabel(text){
     const t=String(text||'').toLowerCase();
-    const brand=/bambu\s*lab|bambulab/.test(t)?'Bambu Lab':/esun|e-sun|易生/.test(t)?'eSUN（易生）':/拓竹/.test(t)?'拓竹':'';
+    const brand=/bambu\s*lab|bambulab/.test(t)?'Bambu Lab':/esun|e-sun|易生|@sun|©sun/.test(t)?'eSUN（易生）':/拓竹/.test(t)?'拓竹':'';
     const cat=/\bpla(?:[+\s-]|$)|聚乳酸|線材|线材/i.test(t)||brand?'PLA':/plywood|basswood|椴木|木板/.test(t)?'WOOD':/heat transfer|sublimation|熱轉印/.test(t)?'HEAT':/tote bag|canvas bag|提袋/.test(t)?'BAG':/badge|button pin|胸章/.test(t)?'BADGE':'';
     const colors=[['棕色',/\bbrown\b|棕色|咖啡色/],['白色',/\bwhite\b|白色/],['黑色',/\bblack\b|黑色/],['灰色',/\bgr[ae]y\b|灰色/],['紅色',/\bred\b|紅色/],['藍色',/\bblue\b|藍色/],['黃色',/\byellow\b|黃色/],['綠色',/\bgreen\b|綠色/],['橘色',/\borange\b|橘色/],['紫色',/\bpurple\b|紫色/],['粉紅色',/\bpink\b|粉紅色/]];
     return {cat,brand,color:colors.find(x=>x[1].test(t))?.[0]||'',weight:/\b(?:1\s*kg|1000\s*g)\b/.test(t)?1000:0};
+  }
+
+  const logoTemplates=["zc3Y29jQwdPbz83NzdLcbk1cLpLj49jOzd7fWCtPJ2zj5OTg1uTfcy1NJ0zh4+Li4uPgjyxPYE3X4uTi5OPhrihANk3I4uPi5eTixz5pRCmi3+Li5eXj23ctSCeB3+Lh5eTj3lwpUSdf3+HX3uPi33YrTytE297OzdTg4Z0+b3qg29PNzc3O1dfR2Nvd2s3N", "zdvf3te+4ODb1c/NztzMpF8usOPl5OLe0ddQL1EoWeDi4uLh1+F8LEUwKrbi5OLi3uLFNC1uWIvf5OLi4uPeaipJKjS+3+Li5OPhui1kTChs3uHi5OTj3YRMSCwww+De5eXk4b0uL0sqct/Y5eXk49xWLFA2d9vS3+Tk4uCqN3rB2t3Ozc7T2d7cyNnd39vN", "4uPg3tvk5eXj4uLi4t7aklLR4+Tj4uHi3s9/RihV2+Lk4+Li3mMuRzYna+Di4+Li4rw2LFJfXaDf4eLi4+CjLytSJCmb3+Hh4+PehydaVicxsd/i4+Pi3HFnL04nOMPf4+Tk4tt3KTpILZTf5uXl5ODPRCtOn9rf5uXl5OPfwU2t2t7h4+Xl5OPj4djc4OLi", "zc7S2d/k5OLi4dvN3d7QvOLk4+Pi4uDO39hpLn7Z4uLj4uLR25hWLCpKv+Di4uHXtTYvTUlWZI/Y4OHd13ovLURPJilXwd/g4t6mPyhOXDUnNZPd4OPgyWVSOEJNLFHV2eTj4ty3QyszXrPd0+Tk5OPfw1gsh9rfzuTl5eTj4Nmi097ezeDl5eXj49/Y0s/N", "zc3O2OPj4uLi2s3NzdTh5OXj5OLi4tHN2s6g0OLi4uTi4t3N3YooM2On2+Df4eHV1mtHLS1cU3Oy2eDepjAySGtEKCkpQ4DTr1kwLCpIY0g8KzzP4t3AgUMuXSk8UITa2eTi4Nq1mT4rLarczuHk4+Pi39Kid9HczdXk5OTk4+Hh3tTOzc3f5eXl5OPaz83N"].map(s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
+  async function matchBambuLogo(src){
+    const img=new Image();img.src=src;await img.decode();
+    const c=document.createElement('canvas'),scale=Math.min(1,600/img.width);
+    c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+    const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);
+    const rgba=ctx.getImageData(0,0,c.width,c.height).data,W=c.width,H=c.height;
+    const gray=new Float32Array(W*H);
+    for(let i=0;i<gray.length;i++)gray[i]=.299*rgba[4*i]+.587*rgba[4*i+1]+.114*rgba[4*i+2];
+    const ts=logoTemplates.map(t=>{
+      const mean=t.reduce((a,b)=>a+b,0)/144;
+      const v=Float32Array.from(t,x=>x-mean);
+      return {v,n:Math.sqrt(v.reduce((a,b)=>a+b*b,0))};
+    });
+    const patch=new Float32Array(144);let best=0;
+    function score(x,y,size){
+      let sum=0,sq=0;
+      for(let j=0,k=0;j<12;j++)for(let i=0;i<12;i++,k++){
+        const v=gray[Math.min(H-1,y+Math.floor((j+.5)*size/12))*W+Math.min(W-1,x+Math.floor((i+.5)*size/12))];
+        patch[k]=v;sum+=v;sq+=v*v;
+      }
+      const norm=Math.sqrt(Math.max(0,sq-sum*sum/144));if(norm<180)return;
+      const mean=sum/144;
+      for(const t of ts){let dot=0;for(let k=0;k<144;k++)dot+=(patch[k]-mean)*t.v[k];best=Math.max(best,dot/(norm*t.n));}
+    }
+    for(const size of [14,18,22,26,32,40,50,64]){
+      const step=Math.max(2,Math.round(size/7));
+      for(let y=0;y+size<=H;y+=step)for(let x=0;x+size<=W;x+=step)score(x,y,size);
+      if(best>.94)return true;
+    }
+    return best>.89;
+  }
+  async function rotatedLabel(worker,src){
+    const img=new Image();img.src=src;await img.decode();
+    const c=document.createElement('canvas'),scale=Math.min(1,1800/img.width),rad=Math.PI/6;
+    c.width=Math.round(img.width*scale*1.5);c.height=Math.round(img.height*scale*2);
+    const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
+    ctx.translate(c.width/2,c.height/2);ctx.rotate(rad);ctx.filter='grayscale(1) contrast(1.4)';
+    ctx.drawImage(img,-img.width*scale/2,-img.height*scale/2,img.width*scale,img.height*scale);
+    await worker.setParameters({tessedit_pageseg_mode:'11'});
+    return (await worker.recognize(c)).data.text;
   }
   let ocrLibrary=null,recognitionSeq=0;
   function loadOcr(){
@@ -2742,6 +2809,11 @@ if(gasEndpoint){
       const result=await worker.recognize(photo);
       if(seq!==recognitionSeq||!form.isConnected)return;
       let hint=classifyLabel(result.data.text);
+      if(!hint.brand){
+        const rotated=await rotatedLabel(worker,photo);
+        hint=classifyLabel(result.data.text+' '+rotated);
+      }
+      if(!hint.brand&&hint.cat==='PLA'&&await matchBambuLogo(photo).catch(()=>false))hint.brand='Bambu Lab';
       if(!hint.cat&&seq===recognitionSeq){
         await worker.terminate();worker=null;
         worker=await lib.createWorker('chi_tra',1,{
@@ -2861,8 +2933,14 @@ if(gasEndpoint){
         '<section><div class="mgr-heading"><h2>庫存狀態總覽</h2><span id="mgrResultCount">'+items.length+' 個品項</span></div>'+summary()+
         '<input class="mgr-search" id="mgrSearch" value="'+esc(managerQuery)+'" placeholder="搜尋名稱、規格或位置">'+cards(items)+'</section>'+
         '<details class="mgr-more"><summary>其他管理功能</summary><div class="mgr-actions">'+action('QR 標籤列印','labels')+action('異動紀錄','records')+
-        (user.role==='教務主任'?action('職務設定','roles'):'')+'</div></details>'+
+        action('管理存放位置','locations')+(user.role==='教務主任'?action('職務設定','roles'):'')+'</div></details>'+
         '';
+    }else if(managerView==='locations'){
+      body=action('← 返回庫存','home')+'<h2>管理存放位置</h2><form id="locationForm" class="mgr-form">'+
+        '<label>位置類型<select name="group"><option value="白色箱">白色箱</option><option value="窗台櫃">窗台櫃</option></select></label>'+
+        '<label>箱號或櫃位<input name="code" required maxlength="12" placeholder="例如 15 或 H"></label>'+
+        '<button class="mgr-btn mgr-primary" type="submit">新增位置</button><small id="locationStatus" role="status"></small></form>'+
+        '<h3>目前位置</h3><div class="mgr-grid">'+stockLocations.map(v=>'<div class="record">'+esc(v)+'</div>').join('')+'</div>';
     }else if(managerView==='batch'){
       body=batchPage();
     }else if(managerView==='new'){
@@ -2877,7 +2955,7 @@ if(gasEndpoint){
         '<label>照片色塊<input name="color" type="color" value="'+(newColor||'#cccccc')+'"></label><small>可點照片中的線材取色，也可手動調整。</small>'+
         '<label>耗材名稱<input name="name" required placeholder="例如 白色 PLA"></label>'+
         '<label>規格<input name="spec" placeholder="例如 A4、3 mm"></label><div class="mgr-pair"><label>數量<input name="qty" type="number" min="0" value="0" required></label><label>單位<input name="unit" value="件" required></label></div>'+
-        '<label>存放位置<input name="loc" placeholder="例如 3 號箱、A 櫃第二層"></label><label>安全庫存<input name="min" type="number" min="0" value="1" required></label>'+
+        '<label>存放位置'+locationSelect('loc')+'</label><label>安全庫存<input name="min" type="number" min="0" value="1" required></label>'+
         '<button class="mgr-btn mgr-primary" type="submit">儲存耗材</button></form>';
     }else if(managerView==='photo'){
       body=action('← 返回庫存','home')+'<h2>更新照片</h2><p>'+esc(byId(selectedId)?.n||'')+'</p><div class="mgr-actions">'+action('拍照','photoCamera',selectedId)+action('從相簿選擇','photoGallery',selectedId)+'</div>'+
@@ -2896,7 +2974,7 @@ if(gasEndpoint){
     if(managerView==='new'){
       const form=document.getElementById('managerForm'),cat=form.elements.cat,brand=form.elements.brand;
       const toggle=()=>{document.getElementById('mgrPla').hidden=cat.value!=='PLA';document.getElementById('mgrCustomBrandLabel').hidden=brand.value!=='__custom';};
-      cat.onchange=()=>{toggle();if(cat.value==='PLA'){form.elements.unit.value='卷';updatePlaName(form);}};
+      cat.onchange=()=>{toggle();if(cat.value==='PLA'){form.elements.unit.value='卷';if(form.elements.qty.value==='0')form.elements.qty.value='1';updatePlaName(form);}};
       brand.onchange=toggle;
       form.elements.filamentColor.oninput=()=>{
         updatePlaName(form);
@@ -2924,8 +3002,9 @@ if(gasEndpoint){
   document.addEventListener('change',async e=>{
     if(!['mgrCamera','mgrGallery'].includes(e.target.id)||!e.target.files[0])return;
     try{
-      const photo=await compressGasPhoto(await readFile(e.target.files[0]));
-      if(photoTarget==='new'){newPhoto=photo;newColor=await imageColor(photo)||'#cccccc';const color=document.querySelector('#managerForm [name=color]');if(color)color.value=newColor;const p=document.getElementById('mgrPreview');if(p){p.src=photo;p.hidden=false;}recognizePhoto(photo);}
+      const original=await readFile(e.target.files[0]);
+      const photo=await compressGasPhoto(original);
+      if(photoTarget==='new'){newPhoto=photo;newColor=await imageColor(photo)||'#cccccc';const color=document.querySelector('#managerForm [name=color]');if(color)color.value=newColor;const p=document.getElementById('mgrPreview');if(p){p.src=photo;p.hidden=false;}recognizePhoto(original);}
       else {selectedId=photoTarget;selectedPhoto=photo;newColor=await imageColor(photo)||'#cccccc';managerView='photo';render();}
     }catch(e){window.alert('無法讀取照片，請選擇 JPG 或 PNG。');}
   });
@@ -2976,6 +3055,16 @@ if(gasEndpoint){
       }catch(err){error.textContent=gasError(err);button.disabled=false;}
       return;
     }
+    if(e.target.id==='locationForm'){
+      e.preventDefault();e.stopImmediatePropagation();
+      const f=new FormData(e.target),group=String(f.get('group')),code=String(f.get('code')).trim().toUpperCase(),status=document.getElementById('locationStatus');
+      if(!(group==='白色箱'?/^[1-9]\d{0,3}$/.test(code):/^[A-Z]{1,3}$/.test(code))){status.textContent='白色箱請輸入正整數，窗台櫃請輸入英文字母。';return;}
+      const name='創想工坊｜'+group+' '+code+(group==='白色箱'?' 號':'');
+      if(stockLocations.includes(name)){status.textContent='此位置已存在。';return;}
+      const button=e.target.querySelector('button');button.disabled=true;
+      try{await gasWrite({kind:'location',name},'create');render();}catch(err){status.textContent=gasError(err);button.disabled=false;}
+      return;
+    }
     if(!['managerForm','managerCount'].includes(e.target.id))return;
     e.preventDefault();e.stopImmediatePropagation();
     const f=new FormData(e.target),get=k=>String(f.get(k)||'').trim();
@@ -3004,7 +3093,7 @@ if(gasEndpoint){
       '<div class="mgr-actions">'+action('選擇多張照片','batchPick','',true)+'</div>'+
       '<input hidden type="file" id="mgrBatchFiles" accept="image/*" multiple>'+
       '<p role="status" aria-live="polite" id="batchStatus">'+esc(batchMessage)+'</p>'+
-      (batchRows.length?'<label>共用存放位置<input id="batchLocation" value="'+esc(batchShared)+'" placeholder="例如 3 號箱、A 櫃第二層"></label>'+
+      (batchRows.length?'<label>共用存放位置'+locationSelect('batchLocation',batchShared,'batchLocation')+'</label>'+
         '<div class="mgr-grid">'+batchRows.map((r,i)=>batchCard(r,i)).join('')+'</div>'+
         '<div class="mgr-actions">'+action('確認並登錄全部','batchSave','',true)+action('清空批次','batchClear')+'</div>':'');
   }
@@ -3017,7 +3106,7 @@ if(gasEndpoint){
       '<label>分類<select data-batch-field="cat" data-row="'+i+'"'+disabled+'>'+opts(cats.map(c=>[c[0],c[1]]),r.cat)+'</select></label>'+
       field('線材品牌／品牌','brand')+field('耗材名稱','name')+field('規格','spec')+
       field('每卷淨重（g）','weight','number','min="1"')+field('數量','qty','number','min="1"')+
-      field('單位','unit')+field('存放位置','loc')+
+      field('單位','unit')+'<label>存放位置<select data-batch-field="loc" data-row="'+i+'"'+disabled+'>'+locationOptions(r.loc)+'</select></label>'+
       (r.saved?'':action('移除此筆','batchRemove',String(i)))+'</article>';
   }
   function batchRender(){
@@ -3036,7 +3125,7 @@ if(gasEndpoint){
     const color=h.color||'';
     const diameter=String(text).match(/\b(1[.,]75|2[.,]85)\s*mm\b/i)?.[1]?.replace(',','.');
     const code=String(text).match(/\bFG-[A-Z0-9]+\b/i)?.[0]?.toUpperCase();
-    return {cat,brand,name:color&&type?color+' '+type:type||'',spec:[type,diameter?diameter+' mm':'',code||''].filter(Boolean).join(' · '),
+    return {cat,brand,name:cat==='PLA'?'PLA':'',spec:[type,diameter?diameter+' mm':'',code||''].filter(Boolean).join(' · '),
       weight:h.weight||1000,qty:1,unit:cat==='PLA'?'卷':'件',loc:''};
   }
   async function batchReadLabel(worker,original){
@@ -3053,6 +3142,10 @@ if(gasEndpoint){
     let text=await read([0,0,1,1]);
     if(!batchHint(text).brand||!batchHint(text).spec.includes('mm')){
       text+=' '+await read([.25,.08,.65,.75])+' '+await read([.40,.20,.35,.40]);
+    }
+    if(!batchHint(text).brand){
+      text+=' '+await rotatedLabel(worker,original);
+      if(!batchHint(text).brand&&batchHint(text).cat==='PLA'&&await matchBambuLogo(original).catch(()=>false))text+=' Bambu Lab';
     }
     return text;
   }
@@ -3113,6 +3206,18 @@ if(gasEndpoint){
     }
   }
   document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-loc-choice]');if(!b)return;
+    const group=b.closest('[data-location-for]'),select=document.querySelector('select[name="'+group.dataset.locationFor+'"]');
+    if(select){select.value=b.dataset.locChoice;select.dispatchEvent(new Event('change',{bubbles:true}));
+      group.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));}
+  });
+  document.addEventListener('change',e=>{
+    const select=e.target;if(select.tagName!=='SELECT')return;
+    document.querySelectorAll('[data-location-for]').forEach(g=>{
+      if(g.dataset.locationFor===select.name)g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.locChoice===select.value)));
+    });
+  });
+  document.addEventListener('click',e=>{
     const img=e.target.closest('img[data-batch-sample],img[data-single-sample]');if(!img)return;
     const color=sampleImage(img,e);if(!color)return;
     if(img.hasAttribute('data-batch-sample')){
@@ -3131,6 +3236,9 @@ if(gasEndpoint){
   document.addEventListener('change',e=>{
     const t=e.target;
     if(t.dataset.batchField){const r=batchRows[Number(t.dataset.row)];if(r&&!r.attempted)r[t.dataset.batchField]=t.value;}
+    if(t.id==='batchLocation'){
+      batchShared=t.value;batchRows.forEach(r=>{if(!r.attempted)r.loc=batchShared;});batchRender();return;
+    }
     if(t.id==='mgrBatchFiles'&&t.files.length){
       const files=[...t.files];t.value='';
       if(files.length+batchRows.length>12){batchMessage='每批最多 12 張，請減少選取數量。';batchRender();return;}
@@ -3140,4 +3248,4 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 18</span></footer></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 19</span></footer></body></html>
