@@ -2330,7 +2330,7 @@ async function gasCall(action,extra={}) {
   return result.data;
 }
 function applyBootstrap(data) {
-  user={name:data.user.name,role:({teacher:'教師',maker:'組員',admin:'主任',dean:'教務主任',equipment:'設備組長',registrar:'註冊組長'})[data.user.role]||'教師'};
+  user={name:data.user.name,role:({teacher:'教師',maker:'組員',admin:'主任',roleAdmin:'管理端',dean:'教務主任',equipment:'設備組長',registrar:'註冊組長'})[data.user.role]||'教師'};
   items=data.materials;
   if(data.catalog){
     gasRecipes=data.catalog.recipes||[];
@@ -2636,42 +2636,132 @@ if(gasEndpoint){
 }
 
 
-</script><script>
+</script><style>
+.mgr-shell{max-width:1100px;margin:auto;padding:clamp(16px,4vw,36px);color:#15364e}.mgr-header,.mgr-heading,.mgr-actions,.mgr-pair{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.mgr-header,.mgr-heading{justify-content:space-between}.mgr-header{margin-bottom:20px}.mgr-header h1,.mgr-heading h2,.mgr-card h2{margin:4px 0}.mgr-header small,.mgr-card small{color:#526d78}.mgr-actions{gap:8px}.mgr-top{padding:16px;background:#e0f1ef;border-radius:18px;margin-bottom:24px}.mgr-btn{border:1px solid #aac8ca;background:white;color:#15364e;padding:12px 16px;border-radius:12px;font:inherit;font-weight:650;cursor:pointer;min-height:44px}.mgr-primary{background:#117c78;color:white;border-color:#117c78}.mgr-search,.mgr-form input,.mgr-form select{width:100%;border:1px solid #adc3c8;border-radius:10px;background:white;color:#15364e;padding:12px;font:inherit;min-height:44px}.mgr-search{margin:12px 0 18px}.mgr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px}.mgr-card,.mgr-empty,.mgr-form,.mgr-more{background:white;border-radius:18px;overflow:hidden;box-shadow:0 3px 14px #15364e12}.mgr-card[hidden]{display:none}.mgr-thumb{width:100%;height:150px;object-fit:cover;display:block}.mgr-placeholder{display:grid;place-items:center;background:#e5edef;color:#526d78}.mgr-info,.mgr-empty,.mgr-form,.mgr-more{padding:18px}.mgr-info p,.mgr-note{color:#526d78}.mgr-info .mgr-actions{margin-top:12px}.mgr-form{display:grid;gap:14px;max-width:640px}.mgr-form label{display:grid;gap:6px}.mgr-pair>*{flex:1;min-width:100px}.mgr-preview{max-width:100%;max-height:240px;object-fit:contain}.mgr-more{margin-top:20px}.mgr-more summary{cursor:pointer;font-weight:650}.mgr-more .mgr-actions{margin-top:12px}#mgrPla[hidden],.mgr-preview[hidden]{display:none}
+</style>
+<script>
 (function(){
-  const oldLogin=login;
+  const oldLogin=login,oldRender=render;
+  let managerView='inventory', photoTarget='', newPhoto='', selectedPhoto='', selectedId='';
+  const managerRoles=['管理端','教務主任','設備組長','註冊組長'];
+  const isManager=()=>user&&managerRoles.includes(user.role);
   login=function(){
     return oldLogin().replace(/<div class="demo">離線 Sample：[\s\S]*?<\/div>/,'')
-      .replace('</form>','</form><div style="padding:0 24px 12px"><a href="preview.html">開啟離線介面示範</a></div><div style="padding:0 24px 24px"><button type="button" data-role-admin>管理端密碼登入</button></div>');
+      .replace('</form>','</form><div style="padding:0 24px 12px"><a href="preview.html">開啟離線介面示範</a></div><div style="padding:0 24px 24px"><button type="button" data-manager-login>管理端密碼登入</button></div>');
   };
-  let adminToken='';
-  async function adminCall(action,extra={}){
-    return await gasCall(action,{token:adminToken,...extra});
+  function action(label,act,id='',primary=false){
+    return '<button type="button" class="mgr-btn '+(primary?'mgr-primary':'')+'" data-manager-action="'+act+'" data-id="'+esc(id)+'">'+label+'</button>';
   }
-  function panel(list){
-    let overlay=document.getElementById('roleAdminPanel');
-    if(!overlay){overlay=document.createElement('div');overlay.id='roleAdminPanel';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:#edf4f5;overflow:auto;padding:20px;color:#15364e';document.body.appendChild(overlay);}
-    overlay.innerHTML='<main style="max-width:700px;margin:auto"><h2>管理端｜職務設定</h2><p>請指定教務主任、設備組長與註冊組長。每個職務限一人。</p><button type="button" data-admin-sync>從教師帳號與職務表同步</button> <button type="button" data-admin-close>登出管理端</button><p id="adminNotice"></p><div class="card stack">'+list.map(u=>'<div class="record"><strong>'+esc(u.name)+'</strong><select id="admin-role-'+esc(u.id)+'">'+opts([['teacher','教師'],['dean','教務主任'],['equipment','設備組長'],['registrar','註冊組長']],u.role)+'</select><button type="button" data-admin-save="'+esc(u.id)+'">儲存</button></div>').join('')+'</div></main>';
+  function frame(body){
+    return '<main class="mgr-shell"><header class="mgr-header"><div><small>JK MAKER LAB</small><h1>庫存整理</h1></div>'+action('登出','logout')+'</header>'+body+
+      '<input hidden type="file" id="mgrCamera" accept="image/*" capture="environment"><input hidden type="file" id="mgrGallery" accept="image/*"></main>';
   }
-  document.addEventListener('click',async function(e){
-    const entry=e.target.closest('[data-role-admin]'),close=e.target.closest('[data-admin-close]'),save=e.target.closest('[data-admin-save]'),sync=e.target.closest('[data-admin-sync]');
-    if(!entry&&!close&&!save&&!sync)return;
+  function cards(list){
+    if(!list.length)return '<section class="mgr-empty"><h2>目前沒有耗材品項</h2><p>拍照或從相簿選照片，建立第一筆庫存。</p>'+action('新增第一筆耗材','new','',true)+'</section>';
+    return '<div class="mgr-grid">'+list.map(m=>'<article class="mgr-card" data-manager-card="'+esc((m.n+' '+m.s+' '+m.loc+' '+catName(m.cat)).toLowerCase())+'">'+
+      (m.photo?'<img class="mgr-thumb" src="'+esc(m.photo)+'" alt="耗材照片">':'<div class="mgr-thumb mgr-placeholder">尚無照片</div>')+
+      '<div class="mgr-info"><small>'+esc(catName(m.cat))+'</small><h2>'+esc(m.n)+'</h2><p>'+esc(m.s)+' · '+esc(m.loc)+'</p><strong>庫存 '+esc(m.q)+' '+esc(m.unit)+'</strong><div class="mgr-actions">'+
+      action('更新照片','photo',m.id)+(user.role!=='管理端'?action('盤點','count',m.id):'')+'</div></div></article>').join('')+'</div>';
+  }
+  function renderManager(){
+    let body='';
+    if(managerView==='inventory'){
+      body='<section class="mgr-actions mgr-top">'+action('＋ 拍照新增','newCamera','',true)+action('從相簿新增','newGallery')+action('手動新增','new')+'</section>'+
+        '<section><div class="mgr-heading"><h2>目前庫存</h2><span>'+items.length+' 個品項</span></div>'+
+        '<input class="mgr-search" id="mgrSearch" placeholder="搜尋名稱、規格或位置">'+cards(items)+'</section>'+
+        '<details class="mgr-more"><summary>其他管理功能</summary><div class="mgr-actions">'+action('QR 標籤列印','labels')+action('異動紀錄','records')+
+        (['管理端','教務主任'].includes(user.role)?action('職務設定','roles'):'')+'</div></details>'+
+        (user.role==='管理端'?'<p class="mgr-note">庫存數量盤點請使用教務主任、設備組長或註冊組長帳號登入並開啟管理授權。</p>':'');
+    }else if(managerView==='new'){
+      body=action('← 返回庫存','home')+'<h2>新增耗材</h2><form id="managerForm" class="mgr-form">'+
+        '<div class="mgr-actions">'+action('拍照','newCamera')+action('選擇相簿','newGallery')+'</div><img id="mgrPreview" class="mgr-preview" '+(newPhoto?'src="'+esc(newPhoto)+'"':'hidden')+' alt="照片預覽">'+
+        '<label>耗材名稱<input name="name" required placeholder="例如 白色 PLA"></label><label>分類<select name="cat" id="mgrCat">'+opts(cats.map(c=>[c[0],c[1]]),'OTHER')+'</select></label>'+
+        '<label>規格<input name="spec" placeholder="例如 A4、3 mm"></label><div class="mgr-pair"><label>數量<input name="qty" type="number" min="0" value="0" required></label><label>單位<input name="unit" value="件" required></label></div>'+
+        '<label>存放位置<input name="loc" placeholder="例如 A 架"></label><label>安全庫存<input name="min" type="number" min="0" value="1" required></label>'+
+        '<div id="mgrPla" hidden><label>線材品牌<input name="brand"></label><label>每卷淨重（g）<input name="weight" type="number" min="1" value="1000"></label></div>'+
+        '<button class="mgr-btn mgr-primary" type="submit">儲存耗材</button></form>';
+    }else if(managerView==='photo'){
+      body=action('← 返回庫存','home')+'<h2>更新照片</h2><p>'+esc(byId(selectedId)?.n||'')+'</p><div class="mgr-actions">'+action('拍照','photoCamera',selectedId)+action('從相簿選擇','photoGallery',selectedId)+'</div>'+
+        (selectedPhoto?'<img class="mgr-preview" src="'+esc(selectedPhoto)+'" alt="照片預覽">'+action('儲存照片','savePhoto',selectedId,true):'');
+    }else if(managerView==='count'){
+      const m=byId(selectedId);
+      body=action('← 返回庫存','home')+'<h2>盤點 '+esc(m.n)+'</h2><form id="managerCount" class="mgr-form"><label>實際數量（'+esc(m.unit)+'）<input name="qty" type="number" min="0" value="'+m.q+'" required></label><label>盤點原因<input name="reason" value="例行盤點" required></label><button class="mgr-btn mgr-primary">確認盤點</button></form>';
+    }else if(managerView==='labels'||managerView==='records'){
+      body=action('← 返回庫存','home')+(managerView==='labels'?labelsPage():recordsPage());
+    }else if(managerView==='roles'){
+      body=action('← 返回庫存','home')+'<h2>職務設定</h2><div class="mgr-actions">'+action('從教師帳號與職務表同步','sync')+'</div>'+
+        '<div class="mgr-form">'+(gasRoleList||[]).map(u=>'<div class="record"><strong>'+esc(u.name)+'</strong><select id="mgrRole-'+esc(u.id)+'">'+opts([['teacher','教師'],['dean','教務主任'],['equipment','設備組長'],['registrar','註冊組長']],u.role)+'</select>'+action('儲存','saveRole',u.id)+'</div>').join('')+'</div>';
+    }
+    document.getElementById('app').innerHTML=frame(body);
+    if(managerView==='new'){const cat=document.getElementById('mgrCat');const toggle=()=>{document.getElementById('mgrPla').hidden=cat.value!=='PLA';};cat.onchange=toggle;toggle();}
+  }
+  render=function(){if(isManager()){renderManager();return;}oldRender();};
+  function choose(target,camera){
+    photoTarget=target;
+    const input=document.getElementById(camera?'mgrCamera':'mgrGallery');
+    input.value='';input.click();
+  }
+  function readFile(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
+  document.addEventListener('change',async e=>{
+    if(!['mgrCamera','mgrGallery'].includes(e.target.id)||!e.target.files[0])return;
+    try{
+      const photo=await compressGasPhoto(await readFile(e.target.files[0]));
+      if(photoTarget==='new'){newPhoto=photo;const p=document.getElementById('mgrPreview');if(p){p.src=photo;p.hidden=false;}}
+      else {selectedId=photoTarget;selectedPhoto=photo;managerView='photo';render();}
+    }catch(e){window.alert('無法讀取照片，請選擇 JPG 或 PNG。');}
+  });
+  document.addEventListener('click',async e=>{
+    const entry=e.target.closest('[data-manager-login]'),b=e.target.closest('[data-manager-action]');
+    if(!entry&&!b)return;
     try{
       if(entry){
         const key=window.prompt('輸入管理密碼');if(!key)return;
-        const result=await gasCall('adminLogin',{key});adminToken=result.token;
-        panel(await adminCall('roleList'));
-      }else if(sync){
-        if(!window.confirm('將依指定名冊更新帳號與三項職務，覆蓋手動職務設定。繼續？'))return;
-        const result=await adminCall('syncRoster');panel(await adminCall('roleList'));
-        document.getElementById('adminNotice').textContent='已同步 '+result.count+' 個帳號。';
-      }else if(close){
-        await adminCall('logout');adminToken='';document.getElementById('roleAdminPanel').remove();render();
-      }else{
-        const userId=save.dataset.adminSave,role=document.getElementById('admin-role-'+userId).value;
-        await adminCall('grantRole',{userId,role});panel(await adminCall('roleList'));document.getElementById('adminNotice').textContent='職務已更新。';
+        const r=await gasCall('adminLogin',{key});gasToken=r.token;sessionStorage.setItem('makerSandboxSession',gasToken);
+        await refreshGas();managerView='inventory';render();return;
       }
-    }catch(err){const n=document.getElementById('adminNotice');if(n)n.textContent=err.message;else window.alert('操作失敗：'+err.message);}
+      const a=b.dataset.managerAction,id=b.dataset.id;
+      if(a==='logout'){
+        await gasCall('logout');gasToken='';sessionStorage.removeItem('makerSandboxSession');user=null;page='home';managerView='inventory';render();return;
+      }
+      if(a==='new'||a==='newCamera'||a==='newGallery'){
+        if(managerView!=='new'){newPhoto='';managerView='new';render();}
+        if(a!=='new')choose('new',a==='newCamera');return;
+      }
+      if(a==='photoCamera'||a==='photoGallery'){choose(id,a==='photoCamera');return;}
+      if(a==='photo'){selectedId=id;selectedPhoto='';managerView='photo';render();return;}
+      if(a==='savePhoto'){await gasWrite({materialId:id,photo:selectedPhoto},'photoUpdate');gasPhotoCache.delete(id);await refreshGas();selectedPhoto='';managerView='inventory';render();return;}
+      if(a==='roles'){gasRoleList=await gasCall('roleList');managerView='roles';render();return;}
+      if(a==='sync'){
+        if(!window.confirm('依指定名冊覆蓋手動職務設定？'))return;
+        await gasCall('syncRoster');gasRoleList=await gasCall('roleList');render();return;
+      }
+      if(a==='saveRole'){await gasCall('grantRole',{userId:id,role:document.getElementById('mgrRole-'+id).value});gasRoleList=await gasCall('roleList');render();return;}
+      if(a==='count'){selectedId=id;managerView='count';render();return;}
+      managerView=a==='home'?'inventory':a;render();window.scrollTo(0,0);
+    }catch(err){window.alert(gasError(err));}
+  });
+  window.addEventListener('submit',async e=>{
+    if(!['managerForm','managerCount'].includes(e.target.id))return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const f=new FormData(e.target),get=k=>String(f.get(k)||'').trim();
+    try{
+      if(e.target.id==='managerForm'){
+        const name=get('name');
+        await gasWrite({kind:'material',name,cat:get('cat'),spec:get('spec')||name,unit:get('unit'),q:Number(get('qty')),min:Number(get('min')),location:get('loc'),brand:get('brand'),weight:Number(get('weight')),photo:newPhoto},'create');
+        newPhoto='';
+      }else{
+        const m=byId(selectedId);
+        await gasWrite({type:'count',materialId:m.id,qty:Number(get('qty')),expectedVersion:m.version,purpose:get('reason')});
+      }
+      managerView='inventory';render();
+    }catch(err){window.alert(gasError(err));}
+  },true);
+  document.addEventListener('input',e=>{
+    if(e.target.id!=='mgrSearch')return;
+    const q=e.target.value.trim().toLowerCase();
+    document.querySelectorAll('[data-manager-card]').forEach(c=>{c.hidden=!c.dataset.managerCard.includes(q);});
   });
   render();
 })();
+
 </script></body></html>
