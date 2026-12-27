@@ -3148,58 +3148,76 @@ if(gasEndpoint){
     return {cat,brand:brand==='DAYLI'?'大力（DAYLI）':brand,colorName:color,labelColor:h.labelColor||'',name:'PLA',spec:'',
       weight:h.weight||1000,qty:1,unit:cat==='PLA'?'卷':'件',loc:''};
   }
+  async function prepareBatchImage(file){
+    const original=await readFile(file),img=new Image();img.src=original;await img.decode();
+    const scale=Math.min(1,1800/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const ocr=c.toDataURL('image/jpeg',.9);
+    c.width=Math.round(c.width*Math.min(1,1200/Math.max(c.width,c.height)));
+    c.height=Math.round(c.width*img.height/img.width);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const photo=c.toDataURL('image/jpeg',.72);c.width=c.height=1;
+    return {ocr,photo};
+  }
   async function batchReadLabel(worker,original){
     const img=new Image();img.src=original;await img.decode();
     const read=async(rect)=>{
       const [x,y,w,h]=rect,c=document.createElement('canvas');
-      const sw=img.width*w,sh=img.height*h,scale=Math.min(1,3000/Math.max(sw,sh));
-      c.width=Math.round(sw*scale);c.height=Math.round(sh*scale);
-      const ctx=c.getContext('2d');ctx.filter='grayscale(1) contrast(1.5)';
-      ctx.drawImage(img,img.width*x,img.height*y,sw,sh,0,0,c.width,c.height);
-      return (await worker.recognize(c)).data.text;
+      c.width=Math.round(img.width*w);c.height=Math.round(img.height*h);
+      try{
+        const ctx=c.getContext('2d');ctx.filter='grayscale(1) contrast(1.5)';
+        ctx.drawImage(img,img.width*x,img.height*y,img.width*w,img.height*h,0,0,c.width,c.height);
+        return (await worker.recognize(c)).data.text;
+      }finally{c.width=c.height=1;}
     };
+    let text='';
+    const attempt=async fn=>{try{text+=' '+await fn();}catch(e){}};
     await worker.setParameters({tessedit_pageseg_mode:'6'});
-    let text=await read([0,0,1,1]);
-    if(!batchHint(text).brand||!/\b[12][.,](?:75|85)\s*mm\b/i.test(text)){
-      text+=' '+await read([.25,.08,.65,.75])+' '+await read([.40,.20,.35,.40]);
+    await attempt(()=>read([0,0,1,1]));
+    if(!batchHint(text).brand||!batchHint(text).colorName){
+      await attempt(()=>read([.25,.08,.65,.75]));
+      await attempt(()=>read([.40,.20,.35,.40]));
     }
     if(!batchHint(text).brand||!batchHint(text).colorName){
       for(const angle of [30,-60,90,180,270]){
-        try{text+=' '+await rotatedLabel(worker,original,angle);}catch(e){continue;}
+        await attempt(()=>rotatedLabel(worker,original,angle));
         if(batchHint(text).brand&&batchHint(text).colorName)break;
       }
       if(!batchHint(text).brand&&await matchBambuLogo(original).catch(()=>false))text+=' Bambu Lab';
     }
-    return text;
+    return text.trim();
   }
   async function batchAdd(files){
     if(batchBusy)return;
     batchBusy=true;const seq=batchSeq;
-    let worker;
-    try{
-      const lib=await loadOcr();
-      worker=await lib.createWorker('eng',1,{
-        workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
-        corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
-        langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'
-      });
-    }catch(e){worker=null;}
     try{
       for(let i=0;i<files.length;i++){
         if(seq!==batchSeq||managerView!=='batch')break;
-        batchMessage='正在處理照片 '+(i+1)+' / '+files.length+'…';batchRender();
+        batchMessage='正在辨識照片 '+(i+1)+' / '+files.length+'…';batchRender();
+        let worker;
         try{
-          const original=await readFile(files[i]);
-          const photo=await compressGasPhoto(original);
-          let text='';if(worker){try{text=await batchReadLabel(worker,original);}catch(e){}}
-          const hint=batchHint(text);
-          const color=colorRefs[hint.colorName]||'';
-          batchRows.push({...hint,color:color||'#cccccc',loc:batchShared,photo,status:hint.brand?'已辨識品牌，請核對資料':text?'未辨識品牌，請點選品牌':'辨識未完成，請點選品牌',requestId:crypto.randomUUID()});
-        }catch(e){batchMessage='有照片無法讀取，請重新選取。';}
-        batchRender();
+          const {ocr,photo}=await prepareBatchImage(files[i]);
+          const row={...batchHint(''),color:'#cccccc',loc:batchShared,photo,status:'等待辨識',requestId:crypto.randomUUID()};
+          batchRows.push(row);batchRender();
+          try{
+            const lib=await loadOcr();
+            worker=await lib.createWorker('eng',1,{
+              workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+              corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+              langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'
+            });
+            const text=await batchReadLabel(worker,ocr),hint=batchHint(text);
+            if(!row.brand)row.brand=hint.brand;
+            if(!row.labelColor)row.labelColor=hint.labelColor;
+            if(!row.colorName&&hint.colorName){row.colorName=hint.colorName;row.color=colorRefs[hint.colorName]||row.color;}
+            row.status=text?'已完成辨識，請核對品牌與色名':'此張辨識失敗，請手動選擇品牌與色名';
+          }catch(e){row.status='此張辨識失敗，請手動選擇品牌與色名';}
+        }catch(e){batchMessage='第 '+(i+1)+' 張照片無法讀取，請重新選取。';}
+        finally{if(worker){try{await worker.terminate();}catch(e){}}batchRender();}
       }
-      batchMessage='照片處理完成。未辨識的品牌與色名請點選補上，再確認登錄。';
-    }finally{if(worker)await worker.terminate();batchBusy=false;batchRender();}
+      batchMessage='批次處理結束。請逐張核對品牌與標籤色名。';
+    }finally{batchBusy=false;batchRender();}
   }
   async function batchSave(){
     if(batchBusy)return;
@@ -3285,4 +3303,4 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 22</span></footer></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 23</span></footer></body></html>
