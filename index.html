@@ -2650,16 +2650,20 @@ if(gasEndpoint){
   function panel(list){
     let overlay=document.getElementById('roleAdminPanel');
     if(!overlay){overlay=document.createElement('div');overlay.id='roleAdminPanel';overlay.style.cssText='position:fixed;inset:0;z-index:9999;background:#edf4f5;overflow:auto;padding:20px;color:#15364e';document.body.appendChild(overlay);}
-    overlay.innerHTML='<main style="max-width:700px;margin:auto"><h2>管理端｜職務設定</h2><p>請指定教務主任、設備組長與註冊組長。每個職務限一人。</p><button type="button" data-admin-close>登出管理端</button><p id="adminNotice"></p><div class="card stack">'+list.map(u=>'<div class="record"><strong>'+esc(u.name)+'</strong><select id="admin-role-'+esc(u.id)+'">'+opts([['teacher','教師'],['dean','教務主任'],['equipment','設備組長'],['registrar','註冊組長']],u.role)+'</select><button type="button" data-admin-save="'+esc(u.id)+'">儲存</button></div>').join('')+'</div></main>';
+    overlay.innerHTML='<main style="max-width:700px;margin:auto"><h2>管理端｜職務設定</h2><p>請指定教務主任、設備組長與註冊組長。每個職務限一人。</p><button type="button" data-admin-sync>從教師帳號與職務表同步</button> <button type="button" data-admin-close>登出管理端</button><p id="adminNotice"></p><div class="card stack">'+list.map(u=>'<div class="record"><strong>'+esc(u.name)+'</strong><select id="admin-role-'+esc(u.id)+'">'+opts([['teacher','教師'],['dean','教務主任'],['equipment','設備組長'],['registrar','註冊組長']],u.role)+'</select><button type="button" data-admin-save="'+esc(u.id)+'">儲存</button></div>').join('')+'</div></main>';
   }
   document.addEventListener('click',async function(e){
-    const entry=e.target.closest('[data-role-admin]'),close=e.target.closest('[data-admin-close]'),save=e.target.closest('[data-admin-save]');
-    if(!entry&&!close&&!save)return;
+    const entry=e.target.closest('[data-role-admin]'),close=e.target.closest('[data-admin-close]'),save=e.target.closest('[data-admin-save]'),sync=e.target.closest('[data-admin-sync]');
+    if(!entry&&!close&&!save&&!sync)return;
     try{
       if(entry){
         const key=window.prompt('輸入管理密碼');if(!key)return;
         const result=await gasCall('adminLogin',{key});adminToken=result.token;
         panel(await adminCall('roleList'));
+      }else if(sync){
+        if(!window.confirm('將依指定名冊更新帳號與三項職務，覆蓋手動職務設定。繼續？'))return;
+        const result=await adminCall('syncRoster');panel(await adminCall('roleList'));
+        document.getElementById('adminNotice').textContent='已同步 '+result.count+' 個帳號。';
       }else if(close){
         await adminCall('logout');adminToken='';document.getElementById('roleAdminPanel').remove();render();
       }else{
