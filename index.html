@@ -2647,7 +2647,7 @@ if(gasEndpoint){
   const isManager=()=>user&&managerRoles.includes(user.role);
   login=function(){
     return oldLogin().replace(/<div class="demo">離線 Sample：[\s\S]*?<\/div>/,'')
-      .replace('</form>','</form><div style="padding:0 24px 12px"><a href="preview.html">開啟離線介面示範</a></div><div style="padding:0 24px 24px"><button type="button" data-manager-login>管理端密碼登入</button></div>');
+      .replace('</form>','</form><div style="padding:0 24px 12px"><a href="preview.html">開啟離線介面示範</a></div><form id="managerLoginForm" class="mgr-form" style="margin:0 24px 24px"><label>管理密碼<input type="password" name="key" autocomplete="current-password" required placeholder="輸入管理密碼"></label><button type="submit" class="mgr-btn mgr-primary">進入庫存整理</button><small id="mgrLoginError" role="alert"></small></form>');
   };
   function action(label,act,id='',primary=false){
     return '<button type="button" class="mgr-btn '+(primary?'mgr-primary':'')+'" data-manager-action="'+act+'" data-id="'+esc(id)+'">'+label+'</button>';
@@ -2741,6 +2741,16 @@ if(gasEndpoint){
     }catch(err){window.alert(gasError(err));}
   });
   window.addEventListener('submit',async e=>{
+    if(e.target.id==='managerLoginForm'){
+      e.preventDefault();e.stopImmediatePropagation();
+      const form=e.target,key=new FormData(form).get('key'),button=form.querySelector('button'),error=document.getElementById('mgrLoginError');
+      button.disabled=true;error.textContent='登入中…';
+      try{
+        const r=await gasCall('adminLogin',{key});gasToken=r.token;sessionStorage.setItem('makerSandboxSession',gasToken);
+        await refreshGas();managerView='inventory';render();
+      }catch(err){error.textContent=gasError(err);button.disabled=false;}
+      return;
+    }
     if(!['managerForm','managerCount'].includes(e.target.id))return;
     e.preventDefault();e.stopImmediatePropagation();
     const f=new FormData(e.target),get=k=>String(f.get(k)||'').trim();
