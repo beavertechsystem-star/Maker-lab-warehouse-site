@@ -2757,7 +2757,11 @@ if(gasEndpoint){
       if(hint.cat&&unchanged('cat')){el.cat.value=hint.cat;el.cat.dispatchEvent(new Event('change'));}
       if(el.cat.value==='PLA'){
         if(hint.brand&&unchanged('brand')){el.brand.value=hint.brand;el.brand.dispatchEvent(new Event('change'));}
-        if(hint.color&&unchanged('filamentColor'))el.filamentColor.value=hint.color;
+        if(hint.color&&unchanged('filamentColor')){
+          el.filamentColor.value=hint.color;
+          const color=form.elements.color;
+          if(color&&color.value===snapshot.color){color.value=colorRefs[hint.color]||color.value;newColor=color.value;}
+        }
         if(hint.weight&&unchanged('weight'))el.weight.value=hint.weight;
         updatePlaName(form);
       }
@@ -2765,7 +2769,7 @@ if(gasEndpoint){
     }catch(err){if(seq===recognitionSeq&&form.isConnected)status.textContent='無法完成自動辨識，請手動填寫；可稍後重新選照片。';}
     finally{if(worker)await worker.terminate();}
   }
-  const colorRefs={'棕色':'#946547','白色':'#eeeeee','黑色':'#222222','灰色':'#888888','紅色':'#d52c30','藍色':'#2867bd','黃色':'#e6c52b','綠色':'#32934b','橘色':'#e78328','紫色':'#8552a0','粉紅色':'#e890ae'};
+  const colorRefs={'白色':'#ffffff','黑色':'#171717','灰色':'#808080','紅色':'#e53935','藍色':'#2563eb','黃色':'#facc15','綠色':'#16a34a','橘色':'#f97316','紫色':'#9333ea','粉紅色':'#ec4899','棕色':'#8b5e3c'};
   const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
   const rgbHex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
   async function imageColor(src,hint=''){
@@ -2894,7 +2898,11 @@ if(gasEndpoint){
       const toggle=()=>{document.getElementById('mgrPla').hidden=cat.value!=='PLA';document.getElementById('mgrCustomBrandLabel').hidden=brand.value!=='__custom';};
       cat.onchange=()=>{toggle();if(cat.value==='PLA'){form.elements.unit.value='卷';updatePlaName(form);}};
       brand.onchange=toggle;
-      form.elements.filamentColor.oninput=()=>updatePlaName(form);
+      form.elements.filamentColor.oninput=()=>{
+        updatePlaName(form);
+        const preset=colorRefs[form.elements.filamentColor.value.trim()];
+        if(preset){form.elements.color.value=preset;newColor=preset;}
+      };
       form.elements.name.oninput=()=>{form.elements.name.dataset.manual='1';};
       toggle();
     }
@@ -3069,7 +3077,7 @@ if(gasEndpoint){
           const photo=await compressGasPhoto(original);
           let text='';if(worker){try{text=await batchReadLabel(worker,original);}catch(e){}}
           const hint=batchHint(text);
-          const color=await imageColor(photo,hint.color).catch(()=>'');
+          const color=colorRefs[hint.color]||await imageColor(photo).catch(()=>'');
           batchRows.push({...hint,color:color||'#cccccc',loc:batchShared,photo,status:text?'已讀取標籤，請核對資料':'未完成辨識，請手動填寫',requestId:crypto.randomUUID()});
         }catch(e){batchMessage='有照片無法讀取，請重新選取。';}
         batchRender();
@@ -3132,4 +3140,4 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 17</span></footer></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 18</span></footer></body></html>
