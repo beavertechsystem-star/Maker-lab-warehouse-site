@@ -13,6 +13,13 @@
   .qr-label{display:none;border:1px solid #aaa;border-radius:0;break-inside:avoid;padding:3mm}
   .qr-label.chosen{display:grid;border:1px solid #aaa}.qr-image{width:38mm}
 }
+</style><style>
+.service-footer{display:flex;justify-content:center;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:16px 12px;color:#526b79;background:#e9f1f2;border-top:1px solid #d2e1e3;font-size:13px;text-align:center}
+.service-footer strong{color:#15364e}.service-footer .service-version{font-variant-numeric:tabular-nums;font-size:12px}
+.login{min-height:calc(100dvh - 60px)}
+body:has(.shell) .service-footer{padding-bottom:calc(85px + env(safe-area-inset-bottom))}
+@media(min-width:800px){body:has(.shell) .service-footer{padding-bottom:16px}}
+@media print{.service-footer{display:none!important}}
 </style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -2938,4 +2945,4 @@ if(gasEndpoint){
   render();
 })();
 
-</script></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 15</span></footer></body></html>
