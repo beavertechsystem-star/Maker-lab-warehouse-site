@@ -20,7 +20,7 @@
 body:has(.shell) .service-footer{padding-bottom:calc(85px + env(safe-area-inset-bottom))}
 @media(min-width:800px){body:has(.shell) .service-footer{padding-bottom:16px}}
 @media print{.service-footer{display:none!important}}
-</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
+</style><style>.batch-card{padding:14px;align-content:start}.batch-card .mgr-preview{max-height:190px;object-fit:contain}.batch-card label{min-width:0}.batch-card input,.batch-card select{width:100%;box-sizing:border-box}</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
 //
@@ -2817,12 +2817,14 @@ if(gasEndpoint){
   function renderManager(){
     let body='';
     if(managerView==='inventory'){
-      body='<section class="mgr-actions mgr-top">'+action('＋ 新增耗材','new','',true)+action('拍照新增','newCamera')+action('相簿新增','newGallery')+'</section>'+
+      body='<section class="mgr-actions mgr-top">'+action('＋ 新增耗材','new','',true)+action('拍照新增','newCamera')+action('相簿新增','newGallery')+action('照片批次登錄','batch','',true)+'</section>'+
         '<section><div class="mgr-heading"><h2>庫存狀態總覽</h2><span id="mgrResultCount">'+items.length+' 個品項</span></div>'+summary()+
         '<input class="mgr-search" id="mgrSearch" value="'+esc(managerQuery)+'" placeholder="搜尋名稱、規格或位置">'+cards(items)+'</section>'+
         '<details class="mgr-more"><summary>其他管理功能</summary><div class="mgr-actions">'+action('QR 標籤列印','labels')+action('異動紀錄','records')+
         (user.role==='教務主任'?action('職務設定','roles'):'')+'</div></details>'+
         '';
+    }else if(managerView==='batch'){
+      body=batchPage();
     }else if(managerView==='new'){
       body=action('← 返回庫存','home')+'<h2>新增耗材</h2><form id="managerForm" class="mgr-form">'+
         '<div class="mgr-actions">'+action('拍照','newCamera')+action('選擇相簿','newGallery')+'</div><img id="mgrPreview" class="mgr-preview" '+(newPhoto?'src="'+esc(newPhoto)+'"':'hidden')+' alt="照片預覽">'+
@@ -2890,8 +2892,16 @@ if(gasEndpoint){
     try{
       if(entry)return;
       const a=b.dataset.managerAction,id=b.dataset.id;
+      if(batchBusy)return;
+      if(a==='batchPick'){document.getElementById('mgrBatchFiles').click();return;}
+      if(a==='batchRemove'){batchRows.splice(Number(id),1);batchRender();return;}
+      if(a==='batchClear'){
+        if(window.confirm('清空本頁批次清單？已登錄的庫存會保留。')){batchRows=[];batchShared='';batchSeq++;batchMessage='已清空批次清單。';batchRender();}return;
+      }
+      if(a==='batchSave'){await batchSave();return;}
+      if(a==='batch'){managerView='batch';render();window.scrollTo(0,0);return;}
       if(a==='logout'){
-        await gasCall('logout');gasToken='';sessionStorage.removeItem('makerSandboxSession');user=null;page='home';managerView='inventory';render();return;
+        await gasCall('logout');batchRows=[];batchShared='';batchMessage='';batchSeq++;gasToken='';sessionStorage.removeItem('makerSandboxSession');user=null;page='home';managerView='inventory';render();return;
       }
       if(a==='new'||a==='newCamera'||a==='newGallery'){
         if(managerView!=='new'){newPhoto='';managerView='new';render();}
@@ -2942,7 +2952,136 @@ if(gasEndpoint){
     if(e.target.id!=='mgrSearch')return;
     managerQuery=e.target.value.trim().toLowerCase();applyManagerFilters();
   });
+  let batchRows=[],batchBusy=false,batchSeq=0,batchMessage='',batchShared='';
+  function batchPage(){
+    return action('← 返回庫存','home')+'<h2>照片批次登錄</h2>'+
+      '<p>一次選取最多 12 張照片，每張代表一筆耗材。辨識後請核對，確認才會建立庫存。</p>'+
+      '<div class="mgr-actions">'+action('選擇多張照片','batchPick','',true)+'</div>'+
+      '<input hidden type="file" id="mgrBatchFiles" accept="image/*" multiple>'+
+      '<p role="status" aria-live="polite" id="batchStatus">'+esc(batchMessage)+'</p>'+
+      (batchRows.length?'<label>共用存放位置<input id="batchLocation" value="'+esc(batchShared)+'" placeholder="例如 3 號箱、A 櫃第二層"></label>'+
+        '<div class="mgr-grid">'+batchRows.map((r,i)=>batchCard(r,i)).join('')+'</div>'+
+        '<div class="mgr-actions">'+action('確認並登錄全部','batchSave','',true)+action('清空批次','batchClear')+'</div>':'');
+  }
+  function batchCard(r,i){
+    const disabled=r.attempted||r.saved?' disabled':'';
+    const field=(label,k,type='text',extra='')=>'<label>'+label+'<input data-batch-field="'+k+'" data-row="'+i+'" type="'+type+'" value="'+esc(r[k]??'')+'" '+extra+disabled+'></label>';
+    return '<article class="mgr-card mgr-form batch-card"><img class="mgr-preview" src="'+esc(r.photo)+'" alt="第 '+(i+1)+' 張照片">'+
+      '<strong>照片 '+(i+1)+'</strong><small>'+esc(r.status)+'</small>'+
+      '<label>分類<select data-batch-field="cat" data-row="'+i+'"'+disabled+'>'+opts(cats.map(c=>[c[0],c[1]]),r.cat)+'</select></label>'+
+      field('線材品牌／品牌','brand')+field('耗材名稱','name')+field('規格','spec')+
+      field('每卷淨重（g）','weight','number','min="1"')+field('數量','qty','number','min="1"')+
+      field('單位','unit')+field('存放位置','loc')+
+      (r.saved?'':action('移除此筆','batchRemove',String(i)))+'</article>';
+  }
+  function batchRender(){
+    if(managerView!=='batch')return;
+    const loc=document.getElementById('batchLocation')?.value||'';
+    renderManager();
+    const input=document.getElementById('batchLocation');if(input)input.value=loc;
+    if(batchBusy)document.querySelectorAll('[data-manager-action^="batch"]').forEach(b=>b.disabled=true);
+  }
+  function batchHint(text){
+    const h=classifyLabel(text);
+    const known=String(text).match(/\bDAYLI\b|\bSUNLU\b|\bPOLYMAKER\b|\bOVERTURE\b/i);
+    const brand=h.brand||(known?known[0].toUpperCase():/DAYL[ I1L]?/i.test(text)?'DAYLI':'');
+    const type=/\bPLA\s*\+/i.test(text)?'PLA+':/\bPLA(?:\b|(?=[T:]\s))/i.test(text)?'PLA':'';
+    const cat=h.cat||(type||brand?'PLA':'OTHER');
+    const color=h.color||'';
+    const diameter=String(text).match(/\b(1[.,]75|2[.,]85)\s*mm\b/i)?.[1]?.replace(',','.');
+    const code=String(text).match(/\bFG-[A-Z0-9]+\b/i)?.[0]?.toUpperCase();
+    return {cat,brand,name:color&&type?color+' '+type:type||'',spec:[type,diameter?diameter+' mm':'',code||''].filter(Boolean).join(' · '),
+      weight:h.weight||1000,qty:1,unit:cat==='PLA'?'卷':'件',loc:''};
+  }
+  async function batchReadLabel(worker,original){
+    const img=new Image();img.src=original;await img.decode();
+    const read=async(rect)=>{
+      const [x,y,w,h]=rect,c=document.createElement('canvas');
+      const sw=img.width*w,sh=img.height*h,scale=Math.min(1,3000/Math.max(sw,sh));
+      c.width=Math.round(sw*scale);c.height=Math.round(sh*scale);
+      const ctx=c.getContext('2d');ctx.filter='grayscale(1) contrast(1.5)';
+      ctx.drawImage(img,img.width*x,img.height*y,sw,sh,0,0,c.width,c.height);
+      return (await worker.recognize(c)).data.text;
+    };
+    await worker.setParameters({tessedit_pageseg_mode:'6'});
+    let text=await read([0,0,1,1]);
+    if(!batchHint(text).brand||!batchHint(text).spec.includes('mm')){
+      text+=' '+await read([.25,.08,.65,.75])+' '+await read([.40,.20,.35,.40]);
+    }
+    return text;
+  }
+  async function batchAdd(files){
+    if(batchBusy)return;
+    batchBusy=true;const seq=batchSeq;
+    let worker;
+    try{
+      const lib=await loadOcr();
+      worker=await lib.createWorker('eng',1,{
+        workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+        corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+        langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int'
+      });
+    }catch(e){worker=null;}
+    try{
+      for(let i=0;i<files.length;i++){
+        if(seq!==batchSeq||managerView!=='batch')break;
+        batchMessage='正在處理照片 '+(i+1)+' / '+files.length+'…';batchRender();
+        try{
+          const original=await readFile(files[i]);
+          const photo=await compressGasPhoto(original);
+          let text='';if(worker){try{text=await batchReadLabel(worker,original);}catch(e){}}
+          const hint=batchHint(text);
+          batchRows.push({...hint,loc:batchShared,photo,status:text?'已讀取標籤，請核對資料':'未完成辨識，請手動填寫',requestId:crypto.randomUUID()});
+        }catch(e){batchMessage='有照片無法讀取，請重新選取。';}
+        batchRender();
+      }
+      batchMessage='照片處理完成，請逐筆核對品牌、規格、數量與位置。';
+    }finally{if(worker)await worker.terminate();batchBusy=false;batchRender();}
+  }
+  async function batchSave(){
+    if(batchBusy)return;
+    const pending=batchRows.filter(r=>!r.saved);
+    if(!pending.length)return;
+    for(const r of pending){
+      if(!r.name.trim()||!r.spec.trim()||!r.unit.trim()||!r.loc.trim()||!Number.isSafeInteger(Number(r.qty))||Number(r.qty)<1||
+        (r.cat==='PLA'&&(!r.brand.trim()||!Number.isSafeInteger(Number(r.weight))||Number(r.weight)<1))){
+        batchMessage='請填妥每筆名稱、品牌（PLA）、規格、數量及存放位置。';batchRender();return;
+      }
+    }
+    if(!window.confirm('確認將 '+pending.length+' 筆耗材寫入庫存並上傳照片？'))return;
+    batchBusy=true;
+    try{
+      for(let i=0;i<pending.length;i++){
+        const r=pending[i];r.attempted=true;r.status='登錄中';
+        batchMessage='正在登錄 '+(i+1)+' / '+pending.length+'…';batchRender();
+        const payload={kind:'material',name:r.name.trim(),cat:r.cat,spec:r.spec.trim(),unit:r.unit.trim(),q:Number(r.qty),min:1,
+          location:r.loc.trim(),brand:r.brand.trim(),weight:Number(r.weight),photo:r.photo};
+        try{await gasCall('create',{requestId:r.requestId,payload});r.saved=true;r.status='已登錄';}
+        catch(e){r.status='尚未確認完成，可重試同一筆';batchMessage='部分資料尚未確認完成。重試會沿用原登錄編號，避免重複新增。';return;}
+      }
+      batchMessage='全部登錄完成。';
+    }finally{
+      try{await refreshGas();}catch(e){batchMessage+=' 庫存重新整理失敗，請稍後返回庫存。';}
+      batchBusy=false;batchRender();
+    }
+  }
+  document.addEventListener('input',e=>{
+    const t=e.target;
+    if(t.id==='batchLocation'){
+      batchShared=t.value.trim();batchRows.forEach(r=>{if(!r.attempted)r.loc=batchShared;});batchRender();return;
+    }
+    if(t.dataset.batchField){const r=batchRows[Number(t.dataset.row)];if(r&&!r.attempted)r[t.dataset.batchField]=t.value;}
+  });
+  document.addEventListener('change',e=>{
+    const t=e.target;
+    if(t.dataset.batchField){const r=batchRows[Number(t.dataset.row)];if(r&&!r.attempted)r[t.dataset.batchField]=t.value;}
+    if(t.id==='mgrBatchFiles'&&t.files.length){
+      const files=[...t.files];t.value='';
+      if(files.length+batchRows.length>12){batchMessage='每批最多 12 張，請減少選取數量。';batchRender();return;}
+      batchAdd(files).catch(()=>{batchBusy=false;batchMessage='照片處理失敗，請重試。';batchRender();});
+    }
+  });
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 15</span></footer></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 16</span></footer></body></html>
