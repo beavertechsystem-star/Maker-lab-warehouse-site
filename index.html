@@ -2882,6 +2882,13 @@ if(gasEndpoint){
     const d=ctx.getImageData(0,0,canvas.width,canvas.height);
     return window.jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});
   }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-heat-name]');if(!b)return;
+    const f=document.getElementById('managerForm');if(!f)return;
+    f.elements.name.value=b.dataset.heatName;f.elements.name.dataset.heatAuto='1';
+    f.elements.unit.value=({'熱轉印紙':'張','熱轉印墨水':'瓶','隔熱貼':'片'})[b.dataset.heatName];
+    f.querySelectorAll('[data-heat-name]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  });
   document.addEventListener('click',async e=>{
     const b=e.target.closest('[data-archive-id]');if(!b)return;
     const m=byId(b.dataset.archiveId);if(!m)return;
@@ -2961,15 +2968,15 @@ if(gasEndpoint){
   function locationOptions(current=''){
     const all=[...new Set([...stockLocations,...(current&&!stockLocations.includes(current)?[current]:[])])];
     return '<option value="">請選擇位置</option>'+
-      ['白色箱','窗台櫃','其他'].map(group=>{
-        const entries=all.filter(v=>group==='其他'?!v.includes('｜白色箱')&&!v.includes('｜窗台櫃'):v.includes('｜'+group));
+      ['白色箱','窗台櫃','IKEA 櫃','其他'].map(group=>{
+        const entries=all.filter(v=>group==='其他'?!['白色箱','窗台櫃','IKEA 櫃'].some(g=>v.includes('｜'+g)):v.includes('｜'+group));
         return entries.length?'<optgroup label="'+group+'">'+opts(entries.map(v=>[v,v]),current)+'</optgroup>':'';
       }).join('');
   }
   function locationSelect(name,current='',id=''){
     return '<select name="'+name+'" '+(id?'id="'+id+'"':'')+' required>'+locationOptions(current)+'</select>'+
       '<div class="location-choices" data-location-for="'+name+'">'+
-      ['白色箱','窗台櫃'].map(group=>'<div><small>'+group+'</small><div class="location-buttons">'+
+      ['白色箱','窗台櫃','IKEA 櫃'].filter(group=>stockLocations.some(v=>v.includes('｜'+group))).map(group=>'<div><small>'+group+'</small><div class="location-buttons">'+
         stockLocations.filter(v=>v.includes('｜'+group)).map(v=>'<button type="button" data-loc-choice="'+esc(v)+'" aria-pressed="'+(v===current)+'">'+esc(v.split('｜')[1].replace(group+' ',''))+'</button>').join('')+'</div></div>').join('')+'</div>';
   }
   function brandOptions(){
@@ -3203,8 +3210,8 @@ if(gasEndpoint){
         '';
     }else if(managerView==='locations'){
       body=action('← 返回庫存','home')+'<h2>管理存放位置</h2><form id="locationForm" class="mgr-form">'+
-        '<label>位置類型<select name="group"><option value="白色箱">白色箱</option><option value="窗台櫃">窗台櫃</option></select></label>'+
-        '<label>箱號或櫃位<input name="code" required maxlength="12" placeholder="例如 15 或 H"></label>'+
+        '<label>位置類型<select name="group"><option value="白色箱">白色箱</option><option value="窗台櫃">窗台櫃</option><option value="IKEA 櫃">IKEA 櫃（靠內牆）</option></select></label>'+
+        '<label>箱號、櫃位或名稱<input name="code" required maxlength="24" placeholder="例如 15、H 或 A-1"></label>'+
         '<button class="mgr-btn mgr-primary" type="submit">新增位置</button><small id="locationStatus" role="status"></small></form>'+
         '<h3>目前位置</h3><div class="mgr-grid">'+stockLocations.map(v=>'<div class="record">'+esc(v)+'</div>').join('')+'</div>';
     }else if(managerView==='batch'){
@@ -3220,7 +3227,7 @@ if(gasEndpoint){
         '<label>線材顏色<input name="filamentColor" placeholder="例如 白色"></label>'+
         '<label>每卷淨重（g）<input name="weight" type="number" min="1" value="1000"></label></div>'+
         '<label>照片色塊<input name="color" type="color" value="'+(newColor||'#cccccc')+'"></label><small>可點照片中的線材取色，也可手動調整。</small>'+
-        '<label>耗材名稱<input name="name" required placeholder="例如 白色 PLA"></label>'+
+        '<div id="heatPresets" hidden><small>熱轉印常用名稱，點選即可帶入，也可以自行輸入。</small><div class="mgr-actions">'+['熱轉印紙','熱轉印墨水','隔熱貼'].map(n=>'<button type="button" class="mgr-btn" data-heat-name="'+n+'">'+n+'</button>').join('')+'</div></div><label>耗材名稱<input name="name" required placeholder="例如 白色 PLA"></label>'+
         '<label>備註（選填）<input name="spec" placeholder="例如 PLA Basic、1.75 mm"></label><div class="mgr-pair"><label>數量<input name="qty" type="number" min="0" value="0" required></label><label>單位<input name="unit" value="件" required></label></div>'+
         '<label>存放位置'+locationSelect('loc')+'</label><label>安全庫存<input name="min" type="number" min="0" value="1" required></label>'+
         '<button class="mgr-btn mgr-primary" type="submit">儲存耗材</button></form>';
@@ -3241,7 +3248,11 @@ if(gasEndpoint){
     if(managerView==='new'){
       const form=document.getElementById('managerForm'),cat=form.elements.cat,brand=form.elements.brand;
       const toggle=()=>{document.getElementById('mgrPla').hidden=cat.value!=='PLA';document.getElementById('mgrCustomBrandLabel').hidden=brand.value!=='__custom';};
-      cat.onchange=()=>{toggle();if(cat.value==='PLA'){form.elements.unit.value='卷';if(form.elements.qty.value==='0')form.elements.qty.value='1';updatePlaName(form);}};
+      cat.onchange=()=>{toggle();
+        const heat=document.getElementById('heatPresets');if(heat)heat.hidden=cat.value!=='HEAT';
+        if(cat.value==='HEAT'&&!form.elements.name.value){form.elements.name.value='熱轉印紙';form.elements.name.dataset.heatAuto='1';form.elements.unit.value='張';}
+        else if(cat.value!=='HEAT'&&form.elements.name.dataset.heatAuto==='1'){form.elements.name.value='';delete form.elements.name.dataset.heatAuto;}
+        if(cat.value==='PLA'){form.elements.unit.value='卷';if(form.elements.qty.value==='0')form.elements.qty.value='1';updatePlaName(form);}};
       brand.onchange=toggle;
       form.elements.filamentColor.oninput=()=>{
         updatePlaName(form);
@@ -3252,7 +3263,7 @@ if(gasEndpoint){
         const hint=classifyLabel(form.elements.labelColor.value);
         if(hint.color){form.elements.filamentColor.value=hint.color;form.elements.color.value=colorRefs[hint.color];newColor=colorRefs[hint.color];}
       };
-      form.elements.name.oninput=()=>{form.elements.name.dataset.manual='1';};
+      form.elements.name.oninput=()=>{form.elements.name.dataset.manual='1';delete form.elements.name.dataset.heatAuto;};
       toggle();
     }
   }
@@ -3330,7 +3341,7 @@ if(gasEndpoint){
     if(e.target.id==='locationForm'){
       e.preventDefault();e.stopImmediatePropagation();
       const f=new FormData(e.target),group=String(f.get('group')),code=String(f.get('code')).trim().toUpperCase(),status=document.getElementById('locationStatus');
-      if(!(group==='白色箱'?/^[1-9]\d{0,3}$/.test(code):/^[A-Z]{1,3}$/.test(code))){status.textContent='白色箱請輸入正整數，窗台櫃請輸入英文字母。';return;}
+      if(!(group==='白色箱'?/^[1-9]\d{0,3}$/.test(code):group==='窗台櫃'?/^[A-Z]{1,3}$/.test(code):group==='IKEA 櫃'&&/^[A-Z0-9\u4e00-\u9fff _-]{1,24}$/.test(code))){status.textContent='請確認位置名稱。白色箱填數字，窗台櫃填字母，IKEA 櫃可填層號或自訂名稱。';return;}
       const name='創想工坊｜'+group+' '+code+(group==='白色箱'?' 號':'');
       if(stockLocations.includes(name)){status.textContent='此位置已存在。';return;}
       const button=e.target.querySelector('button');button.disabled=true;
@@ -3559,7 +3570,7 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 31</span></footer><script>/* jsQR 1.4.0
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 32</span></footer><script>/* jsQR 1.4.0
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
