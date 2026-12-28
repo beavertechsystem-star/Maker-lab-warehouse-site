@@ -72,6 +72,14 @@ body:has(.shell) .service-footer{padding-bottom:calc(85px + env(safe-area-inset-
   .mgr-header.has-scene>.mgr-btn{padding:7px 9px;min-height:34px;font-size:13px}
   .query-hero{padding:8px 10px}.query-hero .scene-visual{width:105px}
 }
+</style><style>
+.query-top-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:12px 26px;background:linear-gradient(110deg,#15364e,#137c78);color:white;box-sizing:border-box}
+.query-top-copy{min-width:0}.query-top-copy small{color:#d0eee8;font-weight:600}.query-top-copy h1{font-size:clamp(22px,3vw,36px);line-height:1.15;margin:4px 0 8px;overflow-wrap:anywhere}
+.query-top-actions{display:flex;gap:8px;flex-wrap:wrap}.query-top-actions button{background:#fff;color:#164257;border:1px solid #d4e8e5;font-size:14px;padding:8px 13px}
+.query-top-header .scene-visual{display:block;width:clamp(130px,18vw,245px);aspect-ratio:3/2;background-size:cover;background-position:center;border-radius:12px}
+.query-top-logout{align-self:start}
+@media(min-width:800px){.shell:has(.query-top-header) .nav{top:var(--query-header-height,158px)}.query-top-header{height:var(--query-header-height,158px)}}
+@media(max-width:799px){.query-top-header{padding:10px 12px;gap:8px;grid-template-columns:minmax(0,1fr) 90px;position:relative}.query-top-header .scene-visual{width:90px;grid-column:2;grid-row:1;align-self:center;margin-top:28px}.query-top-logout{position:absolute;right:12px;top:8px}.query-top-copy h1{font-size:21px}.query-top-copy small{font-size:11px}.query-top-actions button{font-size:12px;padding:7px 9px}}
 </style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -2737,10 +2745,21 @@ if(gasEndpoint){
     try{return await originalGasCall(action,extra);}finally{wait.remove();}
   };
   for(let i=navItems.length-1;i>=0;i--)if(['purchase','equipment','admin'].includes(navItems[i][0]))navItems.splice(i,1);
+  const originalShell=shell;
+  shell=function(content){
+    const base=originalShell(content);
+    if(page!=='home'||!user)return base;
+    const header='<header class="header query-top-header">'+
+      '<div class="query-top-copy"><small>JK MAKER LAB · 查詢庫存</small><h1>'+esc(user.name)+'，您好！</h1>'+
+      '<div class="query-top-actions">'+btn('查詢庫存','nav','','data-page="inventory"')+
+      btn('領用耗材','quick','','data-mode="領用"')+'</div></div>'+
+      '<span class="scene-visual entry-query" aria-hidden="true"></span>'+
+      '<div class="query-top-logout">'+btn('登出','logout')+'</div></header>';
+    return base.replace(/<header class="header">[\s\S]*?<\/header>/,header);
+  };
   home=function(){
-    return '<section class="query-hero"><div><small>查詢庫存</small><h1>'+esc(user.name)+'，您好！</h1><span>查詢與領用耗材</span></div><span class="scene-visual entry-query" aria-hidden="true"></span></section>'+
-      btn('掃描 QR Code 領用','nav','hero','data-page="scan"')+
-      '<div class="actions">'+btn('領用耗材','quick','action','data-mode="領用"')+btn('退回耗材','quick','action','data-mode="退回"')+'</div>'+
+    return btn('掃描 QR Code 領用','nav','hero','data-page="scan"')+
+      '<div class="actions">'+btn('退回耗材','quick','action','data-mode="退回"')+'</div>'+
       '<div class="row between"><h2>材料庫存</h2>'+btn('查看全部','nav','','data-page="inventory"')+'</div>'+
       '<div class="grid">'+cats.map(c=>btn('<div class="content">'+categoryBadge(c[0])+'<small>'+items.filter(m=>m.cat===c[0]).length+' 品項</small></div>','category','tile','data-cat="'+esc(c[0])+'"')).join('')+'</div>'+
       '<div class="card stack"><h2>我的近期領用</h2>'+recordList(records.filter(r=>r.actor===user.name).slice(0,2))+'</div>';
@@ -3363,4 +3382,4 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 26</span></footer></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 27</span></footer></body></html>
