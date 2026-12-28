@@ -145,7 +145,22 @@ body:has(.shell) .service-footer{padding-bottom:calc(85px + env(safe-area-inset-
   .banner-sub::before{width:13px;height:2px}.banner-lines{display:none}
 }
 @media(prefers-reduced-motion:reduce){.query-top-header *{animation:none!important}}
-</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
+</style><style id="banner-v30">
+.query-top-header{
+ background-image:linear-gradient(105deg,#123449e8,#195361b5 48%,#126c60c9),
+   url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iMjAwIiB2aWV3Qm94PSIwIDAgODAwIDIwMCI+CjxkZWZzPgogPHBhdHRlcm4gaWQ9ImdyaWQiIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgcGF0dGVyblVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHBhdGggZD0iTTI0IDBIMFYyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOWVkY2NmIiBzdHJva2Utb3BhY2l0eT0iLjIwIiBzdHJva2Utd2lkdGg9Ii44Ii8+PC9wYXR0ZXJuPgogPGcgaWQ9InNwb29sIiBmaWxsPSJub25lIj48Y2lyY2xlIHI9IjI5Ii8+PGNpcmNsZSByPSIyNCIvPjxjaXJjbGUgcj0iOSIvPjxjaXJjbGUgcj0iNSIvPjxwYXRoIGQ9Ik0tNy03bC0xMC0xME03LTdsMTAtMTBNLTcgN2wtMTAgMTBNNyA3bDEwIDEwTS0zNSAwaDcwTTAtMzV2NzAiIHN0cm9rZS1kYXNoYXJyYXk9IjMgNCIvPjwvZz4KIDxnIGlkPSJudXQiIGZpbGw9Im5vbmUiPjxwYXRoIGQ9Ik0wLTE2bDE0IDh2MTZMMCAxNmwtMTQtOFYtOHoiLz48Y2lyY2xlIHI9IjciLz48L2c+CjwvZGVmcz4KPHBhdGggZmlsbD0idXJsKCNncmlkKSIgZD0iTTAgMGg4MDB2MjAwSDB6Ii8+CjxnIHN0cm9rZT0iIzhmZDdjOSIgc3Ryb2tlLXdpZHRoPSIxLjIiIG9wYWNpdHk9Ii40OCIgZmlsbD0ibm9uZSI+CiA8dXNlIGhyZWY9IiNzcG9vbCIgeD0iNDgiIHk9IjQyIi8+PHVzZSBocmVmPSIjc3Bvb2wiIHg9IjQzOCIgeT0iMTQ4Ii8+CiA8dXNlIGhyZWY9IiNudXQiIHg9IjE5MCIgeT0iMTU3Ii8+PHVzZSBocmVmPSIjbnV0IiB4PSI1NDQiIHk9IjM0Ii8+PHVzZSBocmVmPSIjbnV0IiB4PSI3MzgiIHk9IjE0MyIvPgogPHBhdGggZD0iTTAgMTA5QzgyIDEwOSA4MiA2NyAxNTkgNjdTMjM4IDExMSAzMDYgMTExIDM4MSA1MyA0NTMgNTMgNTI1IDk5IDU5NCA5OSA2OTIgNDQgODAwIDQ0IiBzdHJva2Utd2lkdGg9IjIiLz4KIDxwYXRoIGQ9Ik0wIDExN0M4MiAxMTcgODIgNzUgMTU5IDc1UzIzOCAxMTkgMzA2IDExOSAzODEgNjEgNDUzIDYxIDUyNSAxMDcgNTk0IDEwNyA2OTIgNTIgODAwIDUyIiBzdHJva2Utd2lkdGg9IjEiLz4KIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI3MCAzMSkgcm90YXRlKC0xMikiPjxyZWN0IHdpZHRoPSI5NiIgaGVpZ2h0PSIxNiIgcng9IjIiLz48cGF0aCBkPSJNOCAwdjhtMTAtOHY1bTEwLTV2OG0xMC04djVtMTAtNXY4bTEwLTh2NW0xMC01djhtMTAtOHY1bTEwLTV2OCIvPjwvZz4KIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDYwNiAxMzkpIHJvdGF0ZSgxNSkiPjxwYXRoIGQ9Ik0wIDBoNzZ2OEgwek04IDB2LTE4aDdWME01MyA4djE2aDdWOE0yMiAwdi05aDV2OSIvPjxwYXRoIGQ9Ik0zNCAwdjhtOC04djgiLz48L2c+CiA8cGF0aCBkPSJNMTA3IDE1MXYxMm0tNi02aDEyTTM4NiAyMnYxMm0tNi02aDEyTTcwMCAyMHYxMm0tNi02aDEyTTMyOSAxNjR2MTBtLTUtNWgxMCIvPgogPHBhdGggZD0iTTggMTg1aDk0bS05NC00djhtOTQtOHY4TTQ3NSAxNmgzN20tMzctNHY4bTM3LTh2OCIgc3Ryb2tlLWRhc2hhcnJheT0iMyAzIi8+CjwvZz4KPGcgZmlsbD0iI2U5Yjg1YyIgb3BhY2l0eT0iLjciPjxjaXJjbGUgY3g9IjExMiIgY3k9IjkyIiByPSIyLjUiLz48Y2lyY2xlIGN4PSIzNjUiIGN5PSIxMzIiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjU2NyIgY3k9IjExMSIgcj0iMi41Ii8+PGNpcmNsZSBjeD0iNzcyIiBjeT0iODAiIHI9IjIuNSIvPjwvZz4KPC9zdmc+"),linear-gradient(105deg,#123449,#126c60);
+ background-size:100% 100%,800px 200px,100% 100%;
+ background-repeat:no-repeat,repeat, no-repeat;
+ background-position:center,center,center;
+}
+.query-top-header .query-top-copy .banner-brand{
+ display:block;color:#c5e9df;font-size:13px;font-weight:600;letter-spacing:.1em;
+ background:none;border:0;padding:0;border-radius:0;
+}
+.query-top-header .query-top-copy h1{margin:7px 0 5px}
+.query-top-header .banner-art{mask-image:linear-gradient(90deg,transparent,#000 30%,#000 80%,transparent)}
+@media(max-width:799px){.query-top-header .query-top-copy .banner-brand{font-size:9px;letter-spacing:.04em}}
+</style><style>@media(min-width:800px){.query-top-header .banner-art{width:276px;right:65px;background-size:100% 100%;mask-image:linear-gradient(90deg,transparent,#000 25%,#000 78%,transparent)}}</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
 //
@@ -2816,8 +2831,8 @@ if(gasEndpoint){
     if(page!=='home'||!user)return base;
     const header='<header class="header query-top-header"><div class="banner-inner">'+
       '<span class="banner-art entry-query" aria-hidden="true"></span>'+
-      '<svg class="banner-lines" viewBox="0 0 180 160" fill="none" aria-hidden="true" stroke="#c6f1e2" stroke-width="1"><circle cx="90" cy="80" r="53"/><circle cx="90" cy="80" r="39"/><circle cx="90" cy="80" r="18"/><path d="M20 80h140M90 10v140M42 32l96 96M42 128l96-96" stroke-dasharray="3 5"/><path d="M27 20h25M27 20v25M153 140h-25M153 140v-25"/></svg>'+
-      '<div class="query-top-copy"><span class="banner-kicker"><i>✦</i> JK MAKER LAB · 創想工坊</span><h1>'+esc(user.name)+'，您好！</h1><span class="banner-sub">查詢與領用耗材</span></div>'+
+      ''+
+      '<div class="query-top-copy"><span class="banner-brand">JK MAKER LAB · 創想工坊</span><h1>'+esc(user.name)+'，您好！</h1><span class="banner-sub">查詢與領用耗材</span></div>'+
       '<div class="query-top-logout">'+btn('登出','logout')+'</div></div></header>';
     return base.replace(/<header class="header">[\s\S]*?<\/header>/,header);
   };
@@ -3523,7 +3538,7 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 29</span></footer><script>/* jsQR 1.4.0
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 30</span></footer><script>/* jsQR 1.4.0
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
