@@ -160,7 +160,7 @@ body:has(.shell) .service-footer{padding-bottom:calc(85px + env(safe-area-inset-
 .query-top-header .query-top-copy h1{margin:7px 0 5px}
 .query-top-header .banner-art{mask-image:linear-gradient(90deg,transparent,#000 30%,#000 80%,transparent)}
 @media(max-width:799px){.query-top-header .query-top-copy .banner-brand{font-size:9px;letter-spacing:.04em}}
-</style><style>@media(min-width:800px){.query-top-header .banner-art{width:276px;right:65px;background-size:100% 100%;mask-image:linear-gradient(90deg,transparent,#000 25%,#000 78%,transparent)}}</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
+</style><style>@media(min-width:800px){.query-top-header .banner-art{width:276px;right:65px;background-size:100% 100%;mask-image:linear-gradient(90deg,transparent,#000 25%,#000 78%,transparent)}}</style><style>@media print{body.printing-labels .mgr-shell{display:block!important;margin:0!important;padding:0!important;max-width:none!important}body.printing-labels .mgr-shell > :not(.label-grid){display:none!important}body.printing-labels .label-grid{display:grid!important;grid-template-columns:repeat(3,1fr)!important}body.printing-labels .qr-label:not(.chosen){display:none!important}}</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
 //
@@ -2508,7 +2508,7 @@ async function compressGasPhoto(src){
   if(result.length>1400000)throw Error('INVALID_PHOTO');
   return result;
 }
-function gasError(e){return ({SESSION_EXPIRED:'登入已過期，請重新登入。',VERSION_CONFLICT:'庫存已變更，請重新整理後確認。',INSUFFICIENT_STOCK:'庫存不足。',MANAGEMENT_LOCKED:'管理操作尚未獨立授權。',RETURN_REFERENCE_REQUIRED:'請選擇原領用紀錄。',RETURN_EXCEEDS_ISSUE:'退回超過原領用量。',LOGIN_FAILED:'帳號無法登入。'})[e.message]||'操作未完成（'+e.message+'），請確認連線。';}
+function gasError(e){return ({SESSION_EXPIRED:'登入已過期，請重新登入。',VERSION_CONFLICT:'庫存已變更，請重新整理後確認。',INSUFFICIENT_STOCK:'庫存不足。',MANAGEMENT_LOCKED:'管理授權已過期，請重新登入管理端。',INVALID_PHOTO:'照片格式或大小不符，請重新選取照片。',SANDBOX_CAPACITY:'資料儲存空間已滿，請聯絡管理者。',ACTIVE_PURCHASE:'此品項仍有未完成的採購紀錄。',BUSY:'系統忙碌，請稍後重試。',INVALID_SPEC:'請確認線材品牌及每卷重量。',INVALID_QUANTITY:'請確認數量與安全庫存。',RETURN_REFERENCE_REQUIRED:'請選擇原領用紀錄。',RETURN_EXCEEDS_ISSUE:'退回超過原領用量。',LOGIN_FAILED:'帳號無法登入。'})[e.message]||'操作未完成（'+e.message+'），請確認連線。';}
 async function gasRun(fn){
   if(gasBusy)return;
   gasBusy=true;
@@ -2520,8 +2520,8 @@ async function gasWrite(payload,action='mutate') {
   const fingerprint=JSON.stringify([action,payload]);
   if(!pendingWrite||pendingWrite.fingerprint!==fingerprint) pendingWrite={fingerprint,id:crypto.randomUUID()};
   await gasCall(action,{requestId:pendingWrite.id,payload});
-  await refreshGas();
   pendingWrite=null;
+  try{await refreshGas();}catch(e){msg='資料已送出並獲伺服器確認，庫存畫面尚未更新，請重新整理。';}
 }
 if(gasEndpoint) {
   document.addEventListener('submit',e=>{
@@ -2542,7 +2542,7 @@ if(gasEndpoint) {
       const fd=new FormData(f),lines=items.filter(m=>m.cat==='WOOD'&&fd.get(m.id)!=='').map(m=>({id:m.id,qty:Number(fd.get(m.id)),version:m.version}));
       await gasWrite({lines,purpose:fd.get('reason')},'batchCount');page='inventory';cat='WOOD';msg='盤點完成';render();
     });
-    else if(f.id==='scanForm') {mode='領用';selectMaterial(String(new FormData(f).get('id')).trim());}
+    else if(f.id==='scanForm') {mode='領用';const raw=String(new FormData(f).get('id')).trim();selectMaterial(items.find(m=>m.id.toLowerCase()===raw.toLowerCase())?.id||raw);}
     else if(['catalogForm','equipmentForm','categoryForm','newForm'].includes(f.id))gasRun(async()=>{
       const fd=new FormData(f),get=k=>String(fd.get(k)||'').trim();
       if(f.id==='catalogForm') await gasWrite({kind:get('kind')==='品牌'?'brand':'supplier',name:get('name')},'create');
@@ -2653,7 +2653,7 @@ if(cat==='BADGE'&&!gasEndpoint)html+='<div class="card row between"><div><h3>58 
 if(cat==='HEAT')html+='<div class="card row between"><div><h3>CMYK 完整墨水組</h3><span class="metric">'+Math.min(...['H01','H02','H03','H04'].map(id=>byId(id)?.q||0))+' 組</span></div><small>各色獨立庫存</small></div>';
 html+='<div class="selects"><select id="filter" aria-label="庫存狀態">'+opts([['all','全部庫存'],['low','庫存不足'],['stock','有庫存']],filter)+'</select><select id="sort" aria-label="排序">'+opts([['default','預設排序'],['low','庫存由少到多'],['name','名稱排序']],sort)+'</select></div><div class="row between"><small id="resultCount">共 '+filtered().length+' 品項</small><div class="row">'+btn('▦ 圖片','view',view==='grid'?'dark':'','data-view="grid"')+btn('☰ 清單','view',view==='list'?'dark':'','data-view="list"')+'</div></div><div id="materialsGrid" class="grid '+(view==='list'?'listview':'')+'">'+results()+'</div>';return html}
 function results(){const list=filtered();return list.length?list.map(tile).join(''):'<div class="card empty full">沒有符合條件的材料<br>'+btn('清除篩選','reset')+'</div>'}
-function detail(){let m=byId(selected);if(!m)return '<div class="card">找不到材料。</div>';let modes=['領用','退回',...(m.cat==='PLA'&&canManage()?['拆封','秤重','用完']:[]),...(canManage()?['入庫','盤點']:[])];if(!modes.includes(mode))mode='領用';const availableReturn=records.filter(r=>r.actor===user.name&&r.id===m.id).reduce((s,r)=>s+(r.type==='領用'?r.qty:r.type==='退回'?-r.qty:0),0);let unit=mode==='秤重'?'g':m.unit;return btn('‹ 返回庫存','back')+'<div class="detail"><div class="stack">'+media(m)+title(esc(m.n),esc([m.b,m.s,m.code].filter(Boolean).join('｜')))+'<div class="card stack"><div class="row between"><small>材料編號</small><strong>'+esc(m.id)+'</strong></div><div class="row between"><small>收納位置</small>'+esc(m.loc)+'</div>'+(m.b?'<div class="row between"><small>AMS 相容性</small>'+esc(m.ams)+'</div><div class="row between"><small>供應商</small>'+esc(m.supplier)+'</div>':'')+'<small>QR 深連結：<a href="?material='+encodeURIComponent(m.id)+'">'+esc(m.id)+'</a>（離線展示，非正式標籤）</small></div></div><div class="stack"><div class="two"><div class="card"><small>'+ (m.cat==='PLA'?'未拆封':'現有庫存')+'</small><div class="metric">'+m.q+' '+m.unit+'</div></div><div class="card"><small>'+ (m.cat==='PLA'?'已拆封 '+m.o+' 卷':'存放位置')+'</small><div class="metric">'+(m.cat==='PLA'?m.g+' g':esc(m.loc||'未設定'))+'</div></div></div><div class="card stack"><div class="chipbar">'+modes.map(v=>btn(v,'mode','chip '+(mode===v?'active':''),'data-mode="'+v+'"')).join('')+'</div><label>'+esc(mode==='盤點'?'實際清點數量':mode==='秤重'?'已拆封總剩餘重量（淨克數）':mode+'數量（'+unit+'）')+'<div class="qtyrow">'+btn('−','minus')+'<input id="amount" type="number" inputmode="numeric" min="0" step="1" value="'+amount+'">'+btn('＋','plus')+'</div></label><div class="chipbar">'+[1,5,10,25,30,50].map(n=>btn(n,'preset','chip','data-qty="'+n+'"')).join('')+'</div><label>用途／異動原因<select id="purpose">'+opts(['課程教學','學校活動','教師研習','測試打樣','盤點更正','其他'].map(x=>[x,x]),purpose)+'</select></label><small>本帳號可退回：'+availableReturn+' '+m.unit+'（示範依本次工作階段紀錄）</small><div id="previewQty" class="demo"></div>'+btn('確認'+mode,'commit','primary')+'</div></div></div>'}
+function detail(){let m=byId(selected);if(!m)return '<div class="card">找不到材料。</div>';let modes=['領用','退回',...(m.cat==='PLA'&&canManage()?['拆封','秤重','用完']:[]),...(canManage()?['入庫','盤點']:[])];if(!modes.includes(mode))mode='領用';const availableReturn=records.filter(r=>r.actor===user.name&&r.id===m.id).reduce((s,r)=>s+(r.type==='領用'?r.qty:r.type==='退回'?-r.qty:0),0);let unit=mode==='秤重'?'g':m.unit;return btn('‹ 返回庫存','back')+'<div class="detail"><div class="stack">'+media(m)+title(esc(m.n),esc([m.b,m.s,m.code].filter(Boolean).join('｜')))+'<div class="card stack"><div class="row between"><small>材料編號</small><strong>'+esc(m.id)+'</strong></div><div class="row between"><small>收納位置</small>'+esc(m.loc)+'</div>'+(m.b?'<div class="row between"><small>AMS 相容性</small>'+esc(m.ams)+'</div><div class="row between"><small>供應商</small>'+esc(m.supplier)+'</div>':'')+'<small>QR 深連結：<a href="?material='+encodeURIComponent(m.id)+'">'+esc(m.id)+'</a>（可用於正式 QR 標籤列印）</small></div></div><div class="stack"><div class="two"><div class="card"><small>'+ (m.cat==='PLA'?'未拆封':'現有庫存')+'</small><div class="metric">'+m.q+' '+m.unit+'</div></div><div class="card"><small>'+ (m.cat==='PLA'?'已拆封 '+m.o+' 卷':'存放位置')+'</small><div class="metric">'+(m.cat==='PLA'?m.g+' g':esc(m.loc||'未設定'))+'</div></div></div><div class="card stack"><div class="chipbar">'+modes.map(v=>btn(v,'mode','chip '+(mode===v?'active':''),'data-mode="'+v+'"')).join('')+'</div><label>'+esc(mode==='盤點'?'實際清點數量':mode==='秤重'?'已拆封總剩餘重量（淨克數）':mode+'數量（'+unit+'）')+'<div class="qtyrow">'+btn('−','minus')+'<input id="amount" type="number" inputmode="numeric" min="0" step="1" value="'+amount+'">'+btn('＋','plus')+'</div></label><div class="chipbar">'+[1,5,10,25,30,50].map(n=>btn(n,'preset','chip','data-qty="'+n+'"')).join('')+'</div><label>用途／異動原因<select id="purpose">'+opts(['課程教學','學校活動','教師研習','測試打樣','盤點更正','其他'].map(x=>[x,x]),purpose)+'</select></label><small>本帳號可退回：'+availableReturn+' '+m.unit+'（示範依本次工作階段紀錄）</small><div id="previewQty" class="demo"></div>'+btn('確認'+mode,'commit','primary')+'</div></div></div>'}
 function recordList(list){return list.length?list.map(r=>'<div class="record"><div class="row between"><strong>'+esc(r.name)+'</strong><b>'+esc(r.type)+' '+r.qty+' '+esc(r.unit)+'</b></div><small>'+esc(r.actor+' · '+r.purpose+' · '+r.time)+'</small><small>'+esc(r.before+' → '+r.after)+'</small></div>').join(''):'<small>目前沒有紀錄。</small>'}
 function recordsPage(){return title('領用與異動紀錄')+'<div class="card">'+recordList(canManage()?records:records.filter(r=>r.actor===user.name))+'</div>'}
 function scanPage(){return title('掃碼快速領用')+'<div class="scanbox"><div><span>⌗</span><h2>QR Code 掃描入口</h2><small style="color:#b9dce4">離線 Sample 未啟用相機</small></div></div><form id="scanForm" class="card stack"><label>手動輸入材料編號<input name="id" placeholder="例如 W01、PLA001" required></label><button class="primary">開啟材料頁</button></form>'+btn('模擬掃描 A4・3 mm 木板','detail','','data-id="W01"')+btn('模擬掃描金色 PLA','detail','','data-id="PLA001"')}
@@ -2690,7 +2690,7 @@ if(gasEndpoint){
     // The management dashboard is reached only through the dedicated login.
   };
   user=null;render();
-  if(gasToken)gasRun(async()=>{await refreshGas();page='home';render();});
+  if(gasToken)gasRun(async()=>{await refreshGas();page='home';if(pending){const id=pending;pending=null;mode='領用';selectMaterial(id);}else render();});
 }
 
 if(gasEndpoint){
@@ -2710,7 +2710,7 @@ function materialUrl(id){
 }
 labelsPage=function(){
   const hosted=['https:','http:'].includes(location.protocol);
-  return title('QR 標籤列印','選擇材料後列印 A4 標籤')+
+  return title('QR 標籤列印','勾選耗材後列印 A4 標籤，貼在對應箱子上。老師掃描後登入即可開啟領用頁。')+
     (!hosted?'<div class="demo">請從網站網址開啟以產生可掃描標籤；本機檔案無法提供穩定網址。</div>':'')+
     '<div class="row wrap">'+btn('全選','labelAll')+btn('清除','labelNone')+btn('列印所選','labelPrint','primary')+'</div>'+
     '<div class="label-grid">'+items.map(m=>{
@@ -2730,6 +2730,7 @@ document.addEventListener('click',e=>{
   if(a==='labelNone'){labelSelection.clear();render();}
   if(a==='labelPrint'){
     if(!labelSelection.size||!['https:','http:'].includes(location.protocol)){err='請先在網站上選取材料。';render();return;}
+    document.body.classList.add('printing-labels');
     window.print();
   }
 });
@@ -2816,13 +2817,21 @@ if(gasEndpoint){
 (function(){
   const oldLogin=login,oldRender=render;
   const originalGasCall=gasCall;
+  let busyCount=0,waitBox=null;
   gasCall=async function(action,extra={}){
     if(action==='login'&&extra.account)extra={...extra,account:String(extra.account).trim().toLowerCase()};
-    if(!['login','adminLogin'].includes(action))return originalGasCall(action,extra);
-    const wait=document.createElement('div');wait.className='mgr-wait';wait.setAttribute('role','status');
-    wait.innerHTML='<div><span class="mgr-spinner"></span><strong>請等待，登入中…</strong><small>正在連線至庫存系統</small></div>';
-    document.body.appendChild(wait);
-    try{return await originalGasCall(action,extra);}finally{wait.remove();}
+    if(action==='photo')return originalGasCall(action,extra);
+    const messages={login:'請等待，登入中…',adminLogin:'請等待，登入中…',create:'請等待，儲存耗材中…',
+      photoUpdate:'請等待，儲存照片中…',archiveMaterial:'請等待，刪除品項中…',bootstrap:'請等待，載入庫存中…',mutate:'請等待，更新庫存中…'};
+    busyCount++;
+    if(!waitBox){
+      waitBox=document.createElement('div');waitBox.className='mgr-wait';waitBox.setAttribute('role','status');waitBox.setAttribute('aria-live','polite');
+      waitBox.innerHTML='<div><span class="mgr-spinner"></span><strong></strong><small>請勿重複操作或關閉網頁</small></div>';
+      document.body.appendChild(waitBox);
+    }
+    waitBox.querySelector('strong').textContent=messages[action]||'請等待，處理中…';
+    try{return await originalGasCall(action,extra);}
+    finally{if(--busyCount===0){waitBox.remove();waitBox=null;}}
   };
   for(let i=navItems.length-1;i>=0;i--)if(['purchase','equipment','admin'].includes(navItems[i][0]))navItems.splice(i,1);
   const originalShell=shell;
@@ -2863,7 +2872,7 @@ if(gasEndpoint){
   function openQr(value){
     let id=String(value||'').trim();
     try{const u=new URL(id);id=u.searchParams.get('material')||'';}catch(e){}
-    id=id.toUpperCase();
+    id=items.find(m=>m.id.toLowerCase()===id.toLowerCase())?.id||'';
     if(!id||!byId(id)){const status=document.getElementById('qrStatus');if(status)status.textContent='找不到此材料，請確認標籤或手動輸入編號。';return false;}
     stopQr();mode='領用';selectMaterial(id);return true;
   }
@@ -2873,6 +2882,17 @@ if(gasEndpoint){
     const d=ctx.getImageData(0,0,canvas.width,canvas.height);
     return window.jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});
   }
+  document.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-archive-id]');if(!b)return;
+    const m=byId(b.dataset.archiveId);if(!m)return;
+    const reason=window.prompt('刪除「'+m.n+'」後將從庫存清單隱藏，既有異動紀錄會保留。請輸入刪除原因。');
+    if(!reason||!reason.trim())return;
+    if(!window.confirm('確定刪除此品項？'))return;
+    b.disabled=true;
+    try{await gasWrite({materialId:m.id,expectedVersion:m.version,reason:reason.trim()},'archiveMaterial');
+      msg='品項已刪除，歷史紀錄已保留。';render();
+    }catch(err){window.alert(gasError(err));b.disabled=false;}
+  });
   document.addEventListener('click',async e=>{
     if(e.target.id==='qrStop'){stopQr();render();return;}
     if(e.target.id!=='qrStart'||qrPending)return;
@@ -3159,7 +3179,7 @@ if(gasEndpoint){
       '<div class="mgr-quantities"><strong>'+(m.cat==='PLA'?'未拆封':'現有庫存')+' '+esc(m.q)+' '+esc(m.unit)+'</strong>'+
       (m.cat==='PLA'?'<small>已拆封 '+esc(m.o||0)+' 卷 · 剩餘 '+esc(m.g||0)+' g</small>':'')+
       '<small>安全庫存 '+esc(m.min||0)+' '+esc(m.unit)+'</small><small>在途 '+esc(m.p||0)+' '+esc(m.unit)+'</small></div>'+
-      '<div class="mgr-actions">'+action('更新照片','photo',m.id)+action('盤點','count',m.id)+'</div></div></article>').join('')+'</div>'+
+      '<div class="mgr-actions">'+action('更新照片','photo',m.id)+action('盤點','count',m.id)+'<button type="button" class="mgr-btn" data-archive-id="'+esc(m.id)+'">刪除品項</button></div></div></article>').join('')+'</div>'+
       '<p id="mgrNoMatches" hidden>沒有符合篩選條件的品項。</p>';
   }
   function applyManagerFilters(){
@@ -3175,7 +3195,7 @@ if(gasEndpoint){
   function renderManager(){
     let body='';
     if(managerView==='inventory'){
-      body='<section class="mgr-actions mgr-top">'+action('＋ 新增耗材','new','',true)+action('拍照新增','newCamera')+action('相簿新增','newGallery')+action('3D 線材批次登錄','batch','',true)+'</section>'+
+      body='<section class="mgr-actions mgr-top">'+action('＋ 新增耗材','new','',true)+action('拍照新增','newCamera')+action('相簿新增','newGallery')+action('3D 線材批次登錄','batch','',true)+action('QR 標籤列印','labels')+'</section>'+
         '<section><div class="mgr-heading"><h2>庫存狀態總覽</h2><span id="mgrResultCount">'+items.length+' 個品項</span></div>'+summary()+
         '<input class="mgr-search" id="mgrSearch" value="'+esc(managerQuery)+'" placeholder="搜尋名稱、規格或位置">'+cards(items)+'</section>'+
         '<details class="mgr-more"><summary>其他管理功能</summary><div class="mgr-actions">'+action('QR 標籤列印','labels')+action('異動紀錄','records')+
@@ -3216,7 +3236,7 @@ if(gasEndpoint){
       body=action('← 返回庫存','home')+'<h2>職務設定</h2><div class="mgr-actions">'+action('從教師帳號與職務表同步','sync')+'</div>'+
         '<div class="mgr-form">'+(gasRoleList||[]).map(u=>'<div class="record"><strong>'+esc(u.name)+'</strong><select id="mgrRole-'+esc(u.id)+'">'+opts([['teacher','教師'],['equipment','設備組長'],['registrar','註冊組長']],u.role)+'</select>'+action('儲存','saveRole',u.id)+'</div>').join('')+'</div>';
     }
-    document.getElementById('app').innerHTML=frame(body);
+    document.getElementById('app').innerHTML=frame(notices()+body);
     if(managerView==='inventory')applyManagerFilters();
     if(managerView==='new'){
       const form=document.getElementById('managerForm'),cat=form.elements.cat,brand=form.elements.brand;
@@ -3252,12 +3272,13 @@ if(gasEndpoint){
   });
   document.addEventListener('change',async e=>{
     if(!['mgrCamera','mgrGallery'].includes(e.target.id)||!e.target.files[0])return;
+    const processing=document.createElement('div');processing.className='mgr-wait';processing.setAttribute('role','status');processing.innerHTML='<div><span class="mgr-spinner"></span><strong>請等待，處理照片中…</strong></div>';document.body.appendChild(processing);
     try{
       const original=await readFile(e.target.files[0]);
       const photo=await compressGasPhoto(original);
       if(photoTarget==='new'){newPhoto=photo;newColor='#cccccc';const color=document.querySelector('#managerForm [name=color]');if(color)color.value=newColor;const p=document.getElementById('mgrPreview');if(p){p.src=photo;p.hidden=false;}recognizePhoto(original);}
       else {selectedId=photoTarget;selectedPhoto=photo;newColor='#cccccc';managerView='photo';render();}
-    }catch(e){window.alert('無法讀取照片，請選擇 JPG 或 PNG。');}
+    }catch(e){window.alert('無法讀取照片，請選擇 JPG 或 PNG。');}finally{processing.remove();}
   });
   document.addEventListener('click',async e=>{
     const stat=e.target.closest('[data-stock-filter]');
@@ -3538,7 +3559,7 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 30</span></footer><script>/* jsQR 1.4.0
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 31</span></footer><script>/* jsQR 1.4.0
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -13844,4 +13865,4 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
 /***/ })
 /******/ ])["default"];
-});</script></body></html>
+});</script><script>window.addEventListener('afterprint',()=>document.body.classList.remove('printing-labels'));</script></body></html>
