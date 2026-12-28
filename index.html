@@ -194,6 +194,30 @@ body,#app{width:100%;max-width:100%;min-width:0}
  .mgr-heading,.row,.chipbar{min-width:0;flex-wrap:wrap}
  .mgr-shell .mgr-form{width:100%}
 }
+</style><style id="inventory-discovery-v34">
+.mgr-category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+.mgr-category-grid .mgr-stat{text-align:left;min-width:0;min-height:76px;display:grid;align-content:center;gap:5px}
+.mgr-category-grid [aria-pressed=true],.mgr-filter-tools [aria-pressed=true]{outline:2px solid #117c78;background:#e0f1ef}
+.mgr-filter-tools,.mgr-quick-search{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.mgr-filter-tools button,.mgr-quick-search button{min-height:38px;padding:7px 11px;font-size:13px}
+.mgr-search-tools{background:#fff;border:1px solid #d6e2e2;border-radius:16px;padding:12px;margin:12px 0}
+.mgr-search-tools .mgr-search{margin:0;width:100%}
+.mgr-search-tools select{min-width:0;max-width:100%;padding:8px;border:1px solid #aac8ca;border-radius:9px;background:white}
+.mgr-info .mgr-location{font-weight:650;color:#245667;overflow-wrap:anywhere}
+@media(max-width:799px){
+ .mgr-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .mgr-shell .mgr-grid:has(.mgr-card){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .mgr-shell .mgr-card{min-width:0;border-radius:13px}
+ .mgr-shell .mgr-card .mgr-thumb{height:clamp(72px,26vw,130px)}
+ .mgr-shell .mgr-card .mgr-info{padding:8px;overflow-wrap:anywhere}
+ .mgr-shell .mgr-card h2{font-size:16px;line-height:1.3;margin:5px 0}
+ .mgr-shell .mgr-card p,.mgr-shell .mgr-card small,.mgr-shell .mgr-card .mgr-quantities{font-size:12px;line-height:1.4}
+ .mgr-shell .mgr-card .mgr-actions{gap:4px}
+ .mgr-shell .mgr-card .mgr-actions button{min-height:34px;padding:5px 7px;font-size:11px}
+ .mgr-shell .mgr-card .category-badge{white-space:normal}
+ .mgr-category-grid .mgr-stat{min-height:62px;padding:8px 10px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -3191,42 +3215,61 @@ if(gasEndpoint){
       action('登出','logout')+'</header>'+body+
       '<input hidden type="file" id="mgrCamera" accept="image/*" capture="environment"><input hidden type="file" id="mgrGallery" accept="image/*"></main>';
   }
-  function stockStatus(m){
-    const opened=m.cat==='PLA'&&(m.o||0)>0&&(m.g||0)>0;
-    if((m.q||0)===0&&!opened)return 'out';
-    return (m.q||0)<=(m.min||0)?'low':'normal';
-  }
-  const statusNames={all:'全部',normal:'正常',low:'低庫存',out:'缺貨',opened:'已拆封',transit:'在途',noPhoto:'未附照片'};
-  function statusTags(m){
-    const tags=[stockStatus(m)];
-    if(m.cat==='PLA'&&(m.o||0)>0)tags.push('opened');
-    if((m.p||0)>0)tags.push('transit');
-    if(!m.hasPhoto&&!m.photo)tags.push('noPhoto');
-    return tags;
-  }
+  let managerLocation='';
+  const primaryCats=[['HEAT','熱轉印'],['BAG','提袋材料'],['PLA','PLA · 3D 列印'],['WOOD','雷雕木材']];
+  function isLow(m){return m.cat!=='PLA'&&Number(m.min)>0&&Number(m.q)>=0&&Number(m.q)<=Number(m.min);}
+  const statusNames={low:'低庫存'};
+  function statusTags(m){return isLow(m)?['low']:[];}
   function summary(){
-    const tags=items.map(statusTags);
-    return '<div class="mgr-summary">'+Object.entries(statusNames).map(([k,n])=>{
-      const count=k==='all'?items.length:tags.filter(t=>t.includes(k)).length;
-      return '<button type="button" class="mgr-stat mgr-stat-'+k+'" data-stock-filter="'+k+'" aria-pressed="'+(statusFilter===k)+'"><small>'+n+'</small><strong>'+count+'</strong></button>';
-    }).join('')+'</div>';
+    return '<div class="mgr-category-grid">'+primaryCats.map(([id,label])=>{
+      const list=items.filter(m=>m.cat===id),count=list.length;
+      const units=[...new Set(list.map(m=>m.unit))];
+      const sub=id==='BAG'&&units.length===1?'共 '+list.reduce((n,m)=>n+(Number(m.q)||0),0)+' '+units[0]:count+' 品項';
+      return '<button type="button" class="mgr-stat" data-stock-filter="cat:'+id+'" aria-pressed="'+(statusFilter==='cat:'+id)+'"><small>'+label+'</small><strong>'+sub+'</strong></button>';
+    }).join('')+'</div><div class="mgr-filter-tools">'+
+      '<button type="button" data-stock-filter="all" aria-pressed="'+(statusFilter==='all')+'">全部耗材</button>'+
+      '<button type="button" data-stock-filter="low" aria-pressed="'+(statusFilter==='low')+'">低庫存 '+items.filter(isLow).length+'</button></div>'+
+      '<small>低庫存依安全庫存量判定，PLA 不列入提醒。</small>';
+  }
+  function searchKey(value){return String(value||'').toLowerCase().replace(/[\s｜·・]/g,'');}
+  function matchesQuery(text,query){
+    return String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean).every(word=>searchKey(text).includes(searchKey(word)));
+  }
+  function searchableMaterial(m){
+    const text=[m.n,m.s,m.loc,catName(m.cat),m.cat,m.b,m.code,m.en,m.colorName,m.f,m.id].join(' ');
+    const aliases={red:'紅色',white:'白色',black:'黑色',blue:'藍色',green:'綠色',yellow:'黃色',orange:'橘色',purple:'紫色',pink:'粉紅色',gray:'灰色',grey:'灰色',brown:'棕色'};
+    const colors=Object.entries(aliases).filter(([en])=>new RegExp('\\b'+en+'\\b','i').test(text)).map(([,zh])=>zh);
+    const box=String(m.loc||'').match(/白色箱\s*(\d+)\s*號/);
+    return [text,...colors,box?'第'+box[1]+'號櫃 第'+box[1]+'號箱 '+box[1]+'號櫃 '+box[1]+'號箱':''].join(' ').toLowerCase();
+  }
+  function searchTools(){
+    return '<div class="mgr-search-tools"><input class="mgr-search" id="mgrSearch" value="'+esc(managerQuery)+'" placeholder="搜尋名稱、品牌、顏色或位置，例如 PLA 紅">'+
+      '<div class="mgr-quick-search"><small>快速搜尋</small><button type="button" data-quick-query="PLA 紅">PLA 紅</button>'+
+      '<button type="button" data-quick-query="白色箱 11 號">白色箱 11 號</button>'+
+      '<button type="button" data-quick-query="">清除搜尋</button></div>'+
+      '<label>依存放位置快速查找<select id="mgrLocation"><option value="">所有位置</option>'+
+      stockLocations.map(v=>'<option value="'+esc(v)+'" '+(v===managerLocation?'selected':'')+'>'+esc(v)+'</option>').join('')+
+      '</select></label></div>';
   }
   function cards(list){
     if(!list.length)return '<section class="mgr-empty"><h2>目前沒有耗材品項</h2><p>拍照或從相簿選照片，建立第一筆庫存。</p>'+action('新增第一筆耗材','new','',true)+'</section>';
-    return '<div class="mgr-grid">'+list.map(m=>'<article class="mgr-card" data-manager-card="'+esc((m.n+' '+m.s+' '+m.loc+' '+catName(m.cat)).toLowerCase())+'" data-stock-tags="'+statusTags(m).join(' ')+'">'+
-      (m.photo?'<img class="mgr-thumb" src="'+esc(m.photo)+'" alt="耗材照片">':'<div class="mgr-thumb mgr-placeholder">尚無照片</div>')+
-      '<div class="mgr-info">'+categoryBadge(m.cat)+'<h2>'+swatch(m.c)+esc(m.n)+'</h2><p>'+esc(m.colorName||'')+(m.colorName?' · ':'')+esc(m.s)+' · '+esc(m.loc)+'</p>'+
-      '<div class="mgr-tags">'+statusTags(m).filter(t=>t!=='noPhoto').map(t=>'<span class="mgr-tag mgr-tag-'+t+'">'+statusNames[t]+'</span>').join('')+'</div>'+
-      '<div class="mgr-quantities"><strong>'+(m.cat==='PLA'?'未拆封':'現有庫存')+' '+esc(m.q)+' '+esc(m.unit)+'</strong>'+
-      (m.cat==='PLA'?'<small>已拆封 '+esc(m.o||0)+' 卷 · 剩餘 '+esc(m.g||0)+' g</small>':'')+
-      '<small>安全庫存 '+esc(m.min||0)+' '+esc(m.unit)+'</small><small>在途 '+esc(m.p||0)+' '+esc(m.unit)+'</small></div>'+
+    return '<div class="mgr-grid">'+list.map(m=>'<article class="mgr-card" data-manager-card="'+esc(searchableMaterial(m))+'" data-category="'+esc(m.cat)+'" data-location="'+esc(m.loc)+'" data-stock-tags="'+statusTags(m).join(' ')+'">'+
+      (m.photo?'<img class="mgr-thumb" src="'+esc(m.photo)+'" alt="耗材照片">':'<div class="mgr-thumb mgr-placeholder" aria-hidden="true">'+esc(cats.find(c=>c[0]===m.cat)?.[3]||'▧')+'</div>')+
+      '<div class="mgr-info">'+categoryBadge(m.cat)+'<h2>'+swatch(m.c)+esc(m.n)+'</h2><p>'+esc([m.colorName,m.s].filter(Boolean).join(' · '))+'</p>'+
+      '<p class="mgr-location">位置：'+esc(m.loc)+'</p>'+
+      '<div class="mgr-tags">'+statusTags(m).map(t=>'<span class="mgr-tag mgr-tag-'+t+'">'+statusNames[t]+'</span>').join('')+'</div>'+
+      '<div class="mgr-quantities"><strong>現有 '+esc(m.q)+' '+esc(m.unit)+'</strong>'+
+      (m.cat==='PLA'&&(m.g||0)>0?'<small>線材剩餘 '+esc(m.g)+' g</small>':'')+
+      (m.cat!=='PLA'&&Number(m.min)>0?'<small>安全庫存 '+esc(m.min)+' '+esc(m.unit)+'</small>':'')+'</div>'+
       '<div class="mgr-actions">'+action('更新照片','photo',m.id)+action('盤點','count',m.id)+'<button type="button" class="mgr-btn" data-archive-id="'+esc(m.id)+'">刪除品項</button></div></div></article>').join('')+'</div>'+
       '<p id="mgrNoMatches" hidden>沒有符合篩選條件的品項。</p>';
   }
   function applyManagerFilters(){
     const cards=[...document.querySelectorAll('[data-manager-card]')];let shown=0;
     cards.forEach(c=>{
-      const match=(statusFilter==='all'||c.dataset.stockTags.split(' ').includes(statusFilter))&&c.dataset.managerCard.includes(managerQuery.toLowerCase());
+      const filterMatch=statusFilter==='all'||(statusFilter==='low'&&c.dataset.stockTags.split(' ').includes('low'))||
+        (statusFilter.startsWith('cat:')&&c.dataset.category===statusFilter.slice(4));
+      const match=filterMatch&&(!managerLocation||c.dataset.location===managerLocation)&&matchesQuery(c.dataset.managerCard,managerQuery);
       c.hidden=!match;if(match)shown++;
     });
     const count=document.getElementById('mgrResultCount');if(count)count.textContent='顯示 '+shown+' / '+items.length+' 個品項';
@@ -3236,9 +3279,9 @@ if(gasEndpoint){
   function renderManager(){
     let body='';
     if(managerView==='inventory'){
-      body='<section class="mgr-actions mgr-top">'+action('＋ 新增耗材','new','',true)+action('拍照新增','newCamera')+action('相簿新增','newGallery')+action('3D 線材批次登錄','batch','',true)+action('QR 標籤列印','labels')+'</section>'+
-        '<section><div class="mgr-heading"><h2>庫存狀態總覽</h2><span id="mgrResultCount">'+items.length+' 個品項</span></div>'+summary()+
-        '<input class="mgr-search" id="mgrSearch" value="'+esc(managerQuery)+'" placeholder="搜尋名稱、規格或位置">'+cards(items)+'</section>'+
+      body='<section><div class="mgr-heading"><h2>耗材分類與庫存</h2><span id="mgrResultCount">'+items.length+' 個品項</span></div>'+summary()+'</section>'+
+        '<section class="mgr-actions mgr-top">'+action('＋ 新增耗材','new','',true)+action('拍照新增','newCamera')+action('相簿新增','newGallery')+action('3D 線材批次登錄','batch','',true)+action('QR 標籤列印','labels')+'</section>'+
+        '<section>'+searchTools()+cards(items)+'</section>'+
         '<details class="mgr-more"><summary>其他管理功能</summary><div class="mgr-actions">'+action('QR 標籤列印','labels')+action('異動紀錄','records')+
         action('管理存放位置','locations')+(user.role==='教務主任'?action('職務設定','roles'):'')+'</div></details>'+
         '';
@@ -3327,7 +3370,9 @@ if(gasEndpoint){
   });
   document.addEventListener('click',async e=>{
     const stat=e.target.closest('[data-stock-filter]');
-    if(stat){statusFilter=stat.dataset.stockFilter;applyManagerFilters();return;}
+    if(stat){statusFilter=stat.dataset.stockFilter;managerQuery='';managerLocation='';
+      const input=document.getElementById('mgrSearch'),location=document.getElementById('mgrLocation');
+      if(input)input.value='';if(location)location.value='';applyManagerFilters();return;}
     const entry=null,b=e.target.closest('[data-manager-action]');
     if(!entry&&!b)return;
     try{
@@ -3399,6 +3444,15 @@ if(gasEndpoint){
       managerView='inventory';render();
     }catch(err){window.alert(gasError(err));}
   },true);
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-quick-query]');if(!b)return;
+    managerQuery=b.dataset.quickQuery;managerLocation='';statusFilter='all';
+    const input=document.getElementById('mgrSearch'),location=document.getElementById('mgrLocation');
+    if(input)input.value=managerQuery;if(location)location.value='';applyManagerFilters();
+  });
+  document.addEventListener('change',e=>{
+    if(e.target.id==='mgrLocation'){managerLocation=e.target.value;statusFilter='all';applyManagerFilters();}
+  });
   document.addEventListener('input',e=>{
     if(e.target.id!=='mgrSearch')return;
     managerQuery=e.target.value.trim().toLowerCase();applyManagerFilters();
@@ -3604,7 +3658,7 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 33</span></footer><script>/* jsQR 1.4.0
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 34</span></footer><script>/* jsQR 1.4.0
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
