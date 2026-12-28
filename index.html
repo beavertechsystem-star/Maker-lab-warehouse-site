@@ -54,6 +54,24 @@ body:has(.shell) .service-footer{padding-bottom:calc(85px + env(safe-area-inset-
 .mgr-header small{font-size:11px}
 .mgr-header>.mgr-btn{align-self:center;min-height:38px}
 .entry-choices{margin-top:14px}
+</style><style id="themed-headers">
+.scene-visual{display:block;background-size:cover;background-position:center;aspect-ratio:3/2;border-radius:12px;flex-shrink:0}
+.mgr-header.has-scene{padding:12px 14px!important;gap:clamp(8px,2vw,24px);border-radius:18px!important}
+.mgr-header.has-scene>div{flex:1;min-width:0}
+.mgr-header.has-scene .scene-visual{width:clamp(110px,25vw,240px)}
+.mgr-header.has-scene>.mgr-btn{flex-shrink:0}
+.query-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:18px;background:linear-gradient(115deg,#15364e,#137c78);color:white;margin-bottom:16px}
+.query-hero>div{min-width:0}.query-hero h1{font-size:clamp(20px,4vw,30px);line-height:1.2;margin:3px 0}
+.query-hero small,.query-hero>div>span{font-size:13px;color:#d0eee8}
+.query-hero .scene-visual{width:clamp(110px,28vw,260px)}
+@media(max-width:480px){
+  .mgr-header.has-scene{padding:8px!important;gap:6px}
+  .mgr-header.has-scene .scene-visual{width:95px}
+  .mgr-header.has-scene small{font-size:9px}
+  .mgr-header.has-scene h1{font-size:19px!important}
+  .mgr-header.has-scene>.mgr-btn{padding:7px 9px;min-height:34px;font-size:13px}
+  .query-hero{padding:8px 10px}.query-hero .scene-visual{width:105px}
+}
 </style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
@@ -2720,7 +2738,7 @@ if(gasEndpoint){
   };
   for(let i=navItems.length-1;i>=0;i--)if(['purchase','equipment','admin'].includes(navItems[i][0]))navItems.splice(i,1);
   home=function(){
-    return title(user.name+'，您好！','耗材領用')+
+    return '<section class="query-hero"><div><small>查詢庫存</small><h1>'+esc(user.name)+'，您好！</h1><span>查詢與領用耗材</span></div><span class="scene-visual entry-query" aria-hidden="true"></span></section>'+
       btn('掃描 QR Code 領用','nav','hero','data-page="scan"')+
       '<div class="actions">'+btn('領用耗材','quick','action','data-mode="領用"')+btn('退回耗材','quick','action','data-mode="退回"')+'</div>'+
       '<div class="row between"><h2>材料庫存</h2>'+btn('查看全部','nav','','data-page="inventory"')+'</div>'+
@@ -2932,7 +2950,9 @@ if(gasEndpoint){
     return '<button type="button" class="mgr-btn '+(primary?'mgr-primary':'')+'" data-manager-action="'+act+'" data-id="'+esc(id)+'">'+label+'</button>';
   }
   function frame(body){
-    return '<main class="mgr-shell"><header class="mgr-header"><div><small>JK MAKER LAB</small><h1>庫存整理</h1></div>'+action('登出','logout')+'</header>'+body+
+    const overview=managerView==='inventory';
+    return '<main class="mgr-shell"><header class="mgr-header '+(overview?'has-scene':'')+'"><div><small>JK MAKER LAB · 管理輸入</small><h1>庫存整理</h1></div>'+
+      (overview?'<span class="scene-visual entry-manage" aria-hidden="true"></span>':'')+action('登出','logout')+'</header>'+body+
       '<input hidden type="file" id="mgrCamera" accept="image/*" capture="environment"><input hidden type="file" id="mgrGallery" accept="image/*"></main>';
   }
   function stockStatus(m){
@@ -3343,4 +3363,4 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 25</span></footer></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 26</span></footer></body></html>
