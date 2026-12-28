@@ -43,7 +43,18 @@ body:has(.shell) .service-footer{padding-bottom:calc(85px + env(safe-area-inset-
 .scene-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:16px;overflow:hidden;background:#edf5f1;border:1px solid #d5e5df;margin:14px 0;padding:10px 10px 10px 18px;color:#15364e}
 .scene-banner>div{display:grid;gap:2px}.scene-banner strong{font-size:clamp(18px,4vw,25px)}.scene-banner span:not(.scene-art),.scene-banner small{font-size:12px;color:#496471}
 .scene-art{display:block;flex:0 0 clamp(100px,28vw,220px);aspect-ratio:3/2;border-radius:11px;background-size:cover;background-position:center}
-</style><style>.login{box-sizing:border-box;grid-template-columns:minmax(0,1fr)}.login-card{min-width:0}</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
+</style><style>.login{box-sizing:border-box;grid-template-columns:minmax(0,1fr)}.login-card{min-width:0}</style><style id="compact-headers">
+.login-top{min-height:0!important;padding:13px 18px!important;display:grid!important;justify-items:start!important;gap:3px!important;text-align:left!important}
+.login-top h1{font-size:22px!important;line-height:1.2!important;margin:0!important;white-space:nowrap}
+.login-top p{font-size:13px!important;margin:0!important}
+.login-top small,.login-top::after{display:none!important}
+.mgr-header{display:flex!important;justify-content:space-between;align-items:center;min-height:0!important;padding:10px 14px!important;border-radius:14px!important;gap:8px}
+.mgr-header::after{display:none!important}
+.mgr-header h1{font-size:clamp(20px,4vw,27px)!important;line-height:1.2;margin:0!important}
+.mgr-header small{font-size:11px}
+.mgr-header>.mgr-btn{align-self:center;min-height:38px}
+.entry-choices{margin-top:14px}
+</style></head><body><div id="app"></div><script>//---------------------------------------------------------------------
 //
 // QR Code Generator for JavaScript
 //
@@ -2709,7 +2720,7 @@ if(gasEndpoint){
   };
   for(let i=navItems.length-1;i>=0;i--)if(['purchase','equipment','admin'].includes(navItems[i][0]))navItems.splice(i,1);
   home=function(){
-    return title(user.name+'，您好！','耗材領用')+sceneBanner(false)+
+    return title(user.name+'，您好！','耗材領用')+
       btn('掃描 QR Code 領用','nav','hero','data-page="scan"')+
       '<div class="actions">'+btn('領用耗材','quick','action','data-mode="領用"')+btn('退回耗材','quick','action','data-mode="退回"')+'</div>'+
       '<div class="row between"><h2>材料庫存</h2>'+btn('查看全部','nav','','data-page="inventory"')+'</div>'+
@@ -2920,11 +2931,8 @@ if(gasEndpoint){
   function action(label,act,id='',primary=false){
     return '<button type="button" class="mgr-btn '+(primary?'mgr-primary':'')+'" data-manager-action="'+act+'" data-id="'+esc(id)+'">'+label+'</button>';
   }
-  function sceneBanner(manage){
-    return '<section class="scene-banner"><div><small>JK MAKER LAB</small><strong>'+(manage?'管理輸入':'查詢庫存')+'</strong><span>'+(manage?'新增耗材與盤點庫存':'依分類查看耗材與數量')+'</span></div><span class="scene-art '+(manage?'entry-manage':'entry-query')+'" aria-hidden="true"></span></section>';
-  }
   function frame(body){
-    return '<main class="mgr-shell"><header class="mgr-header"><div><small>JK MAKER LAB</small><h1>庫存整理</h1></div>'+action('登出','logout')+'</header>'+(managerView==='inventory'?sceneBanner(true):'')+body+
+    return '<main class="mgr-shell"><header class="mgr-header"><div><small>JK MAKER LAB</small><h1>庫存整理</h1></div>'+action('登出','logout')+'</header>'+body+
       '<input hidden type="file" id="mgrCamera" accept="image/*" capture="environment"><input hidden type="file" id="mgrGallery" accept="image/*"></main>';
   }
   function stockStatus(m){
@@ -3335,4 +3343,4 @@ if(gasEndpoint){
   render();
 })();
 
-</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 24</span></footer></body></html>
+</script><footer class="service-footer" aria-label="網站服務資訊"><strong>阿詹的行政助手</strong><span lang="en">Jan's Tech Service</span><span class="service-version" lang="en">Version 25</span></footer></body></html>
